@@ -38,6 +38,13 @@ h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:17px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}}
 .stage-box{position:relative;border:3px solid var(--ink);border-radius:14px;overflow:hidden;box-shadow:6px 6px 0 var(--shadow);background:#000;aspect-ratio:16/9}
+.cue{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.cue>div{background:var(--card);border:2px solid var(--muted);border-radius:12px;padding:10px 14px;min-height:72px;font-size:18px}
+.cue-now{border-color:var(--mustard)!important}
+.cue-line{font-size:22px;font-weight:800;margin-top:4px;line-height:1.25}
+.cue-tag{display:inline-block;background:var(--mustard);color:var(--dark);font-weight:900;font-size:12px;letter-spacing:.08em;border-radius:6px;padding:2px 7px;margin-right:8px;vertical-align:2px}
+.cue-tag.off{background:var(--muted)}
+@media (max-width:640px){.cue{grid-template-columns:1fr}.cue-line{font-size:18px}}
 .stage{display:block;width:100%;height:100%;position:relative;z-index:2}
 .react-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 #ythost{position:fixed;z-index:1;pointer-events:none;visibility:hidden;border-radius:11px;overflow:hidden;background:#000}
@@ -391,7 +398,7 @@ function frame(){
   const showYT=T.clip.kind==='yt'&&STAGE.isConnected;
   if(showYT){const r=STAGE.getBoundingClientRect();Object.assign(YT_HOST.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',visibility:'visible'})}
   else if(YT_HOST.style.visibility!=='hidden')YT_HOST.style.visibility='hidden';
-  if(STAGE.isConnected)drawStage(t);
+  if(STAGE.isConnected){drawStage(t);drawCue(t)}
   UI.tick&&UI.tick(t);
 }
 requestAnimationFrame(frame);
@@ -404,8 +411,21 @@ function go(screen){
   st.innerHTML=fi<0?'':FLOW.map((f,i)=>`<b class="${i===fi?'on':i<fi?'done':''}">${['Cast','Record','Watch','Vote','Results'][i]}</b>`).join('');
   SCREENS[screen]();window.scrollTo(0,0);
 }
+// the line strip under the clip: who talks now, what they say (if typed), and who's next
+let CUE_KEY='';
+function drawCue(t){
+  const el=document.querySelector('.cue');if(!el||!T.clip)return;
+  const L=T.clip.lines,now=L.find(l=>t>=l.start-0.05&&t<=l.end+0.15),nx=L.find(l=>l.start>t+0.05&&l!==now);
+  const who=l=>{const r=T.clip.roles.find(r=>r.id===l.role)||{name:'?',color:'#888'};const pi=S.cast&&S.cast[l.role];const p=pi!=null&&S.players[pi];return`<b style="color:${r.color}">${esc(r.name)}</b>${p?` <span class="muted">(${esc(p.name)})</span>`:''}`};
+  const say=l=>l.text?esc(l.text):(T.clip.kind==='yt'?'<span class="muted">read the subtitles on the video</span>':'<span class="muted">. . .</span>');
+  const wait=nx?Math.max(0,nx.start-t):0;
+  const key=(now?L.indexOf(now):-1)+'|'+(nx?L.indexOf(nx):-1)+'|'+Math.ceil(wait);
+  if(key===CUE_KEY)return;CUE_KEY=key;
+  el.innerHTML=`<div class="cue-now">${now?`<span class="cue-tag">NOW</span>${who(now)}<div class="cue-line">${say(now)}</div>`:'<span class="cue-tag off">NOW</span><span class="muted">nobody talking</span>'}</div>`+
+   `<div class="cue-next">${nx?`<span class="cue-tag off">NEXT${wait<=9.5?' in '+Math.ceil(wait)+'s':''}</span>${who(nx)}<div class="cue-line">${say(nx)}</div>`:'<span class="muted">last line</span>'}</div>`;
+}
 function mountStage(){const slot=$('.stage-slot');if(slot)slot.appendChild(STAGE)}
-function stageHTML(){return`<div class="stage-box"><div class="stage-slot" style="width:100%;height:100%"></div><div class="react-layer"></div></div>`}
+function stageHTML(){return`<div class="stage-box"><div class="stage-slot" style="width:100%;height:100%"></div><div class="react-layer"></div></div><div class="cue" aria-live="polite"></div>`}
 function avatar(p,size){return`<span class="av" style="background:${p.color}${size?`;width:${size}px;height:${size}px`:''}">${esc((p.name[0]||'?').toUpperCase())}</span>`}
 /* Famous scenes, played from the official Movieclips uploads on YouTube. Line times are seconds into the clip part.
    No script is stored: players use "Hear the original" and say it their way. */
