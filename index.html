@@ -5,44 +5,48 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>zjgame - the dubbing party game</title>
 <style>
-:root{--paper:#f4ecd8;--paper2:#ebe0c5;--ink:#1d1a16;--tomato:#e8432e;--teal:#1f8a84;--mustard:#f2b134;--muted:#6f6656}
+:root{--paper:#0c0b12;--paper2:#13111d;--ink:#f1efff;--tomato:#ff6a1a;--teal:#19e3ff;--mustard:#c8ff2e;--muted:#9a96b3;--card:#1a1827;--shadow:#c8ff2e;--dark:#0c0b12}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.4 "Segoe UI",system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:18px;padding:10px 22px;border-bottom:3px solid var(--ink);background:var(--paper2);position:relative}
-.top::before{content:"";position:absolute;left:0;right:0;bottom:-11px;height:8px;background:repeating-linear-gradient(-45deg,var(--ink) 0 14px,var(--paper) 14px 28px);border-bottom:3px solid var(--ink)}
+.top::before{content:"";position:absolute;left:0;right:0;bottom:-11px;height:8px;background:repeating-linear-gradient(-45deg,var(--mustard) 0 14px,var(--paper) 14px 28px);border-bottom:3px solid var(--ink)}
 .brand{font:900 26px/1 "Arial Black","Segoe UI Black",sans-serif;letter-spacing:-.5px;cursor:pointer;user-select:none}
-.brand span{color:var(--tomato)}
+.brand span{color:var(--mustard);text-shadow:0 0 8px var(--mustard),0 0 22px rgba(200,255,46,.6);animation:blink 3.2s infinite}
+@keyframes blink{0%,46%,50%,54%,100%{opacity:1}48%,52%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.brand span{animation:none}}
+.card,.btn,.input,.chip,.stage-box{border-color:#3a3650}
+.btn:hover{border-color:var(--mustard)}.card.clip:hover{border-color:var(--teal);box-shadow:5px 5px 0 var(--teal)}
 #steps{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
 #steps b{font:800 12px/1 "Arial Black",sans-serif;text-transform:uppercase;padding:7px 10px;border:2px solid var(--ink);border-radius:999px;opacity:.35}
-#steps b.on{opacity:1;background:var(--mustard)}
-#steps b.done{opacity:.7;background:#fff}
+#steps b.on{opacity:1;background:var(--mustard);color:var(--dark);box-shadow:0 0 14px var(--mustard)}
+#steps b.done{opacity:.7;background:var(--card)}
 main{max-width:1240px;margin:0 auto;padding:34px 22px 60px}
 h1,h2,h3{font-family:"Arial Black","Segoe UI Black",sans-serif;margin:0;letter-spacing:-.5px}
 h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:17px}
 .sub{color:var(--muted);margin:6px 0 0}
-.card{background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);padding:16px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:3px solid var(--ink);border-radius:12px;background:#fff;padding:10px 16px;font-weight:800;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .06s,box-shadow .06s;white-space:nowrap}
-.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
-.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.card{background:var(--card);border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--shadow);padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:3px solid var(--ink);border-radius:12px;background:var(--card);padding:10px 16px;font-weight:800;cursor:pointer;box-shadow:3px 3px 0 var(--shadow);transition:transform .06s,box-shadow .06s;white-space:nowrap}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--shadow)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
 .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
-.btn.red{background:var(--tomato);color:#fff}.btn.teal{background:var(--teal);color:#fff}.btn.gold{background:var(--mustard)}
+.btn.red{background:var(--tomato);color:var(--dark)}.btn.teal{background:var(--teal);color:var(--dark)}.btn.gold{background:var(--mustard);color:var(--dark)}
 .btn.big{font-size:19px;padding:14px 24px;font-family:"Arial Black",sans-serif}
-.btn.sm{padding:6px 10px;font-size:13px;box-shadow:2px 2px 0 var(--ink);border-width:2px}
+.btn.sm{padding:6px 10px;font-size:13px;box-shadow:2px 2px 0 var(--shadow);border-width:2px}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .grow{flex:1}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}}
-.stage-box{position:relative;border:3px solid var(--ink);border-radius:14px;overflow:hidden;box-shadow:6px 6px 0 var(--ink);background:#000;aspect-ratio:16/9}
+.stage-box{position:relative;border:3px solid var(--ink);border-radius:14px;overflow:hidden;box-shadow:6px 6px 0 var(--shadow);background:#000;aspect-ratio:16/9}
 .stage{display:block;width:100%;height:100%;position:relative;z-index:2}
 .react-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 #ythost{position:fixed;z-index:1;pointer-events:none;visibility:hidden;border-radius:11px;overflow:hidden;background:#000}
 #ythost iframe{width:100%;height:100%;border:0;display:block}
 .clip img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-bottom:3px solid var(--ink);background:#000}
 .ytbadge{display:inline-block;font:900 11px/1 "Arial Black",sans-serif;background:var(--tomato);color:#fff;border-radius:6px;padding:3px 6px;margin-right:6px;vertical-align:2px}
-.pop{position:absolute;bottom:10%;font:900 34px/1 "Arial Black",sans-serif;color:#fff;-webkit-text-stroke:2px var(--ink);animation:rise 1.8s ease-out forwards}
+.pop{position:absolute;bottom:10%;font:900 34px/1 "Arial Black",sans-serif;color:#fff;-webkit-text-stroke:2px #000;animation:rise 1.8s ease-out forwards}
 @keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-30px) scale(1.15)}100%{transform:translateY(-330px) scale(1);opacity:0}}
-.chip{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--ink);border-radius:999px;padding:4px 10px 4px 4px;background:#fff;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--ink);border-radius:999px;padding:4px 10px 4px 4px;background:var(--card);font-weight:700}
 .av{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);display:inline-grid;place-items:center;font:900 12px/1 "Arial Black",sans-serif;color:#fff;flex:none}
 .x{border:0;background:none;cursor:pointer;font-weight:900;padding:0 2px;color:var(--muted)}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:14px}
@@ -52,21 +56,21 @@ h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:17px}
 .clip .meta{padding:10px 12px}
 .clip .tags{font-size:12px;color:var(--muted);margin-top:3px}
 .clip.add{display:grid;place-items:center;min-height:200px;border-style:dashed;box-shadow:none;background:transparent;font:900 18px "Arial Black",sans-serif}
-.input{border:2px solid var(--ink);border-radius:10px;padding:9px 12px;background:#fff;min-width:0}
+.input{border:2px solid var(--ink);border-radius:10px;padding:9px 12px;background:var(--card);min-width:0}
 .label{font:800 12px/1 "Arial Black",sans-serif;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 8px}
 .roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .role{cursor:pointer;border-top:12px solid var(--c)}
 .role.sel{outline:4px solid var(--mustard);outline-offset:2px}
 .slot{margin-top:10px;border:2px dashed var(--ink);border-radius:10px;padding:8px;min-height:44px;display:flex;align-items:center}
-.pl{cursor:pointer}.pl.sel{background:var(--mustard)}
+.pl{cursor:pointer}.pl.sel{background:var(--mustard);color:var(--dark)}
 .linecard{border-left:14px solid var(--c)}
 .linetext{font:900 26px/1.2 "Arial Black",sans-serif;margin:8px 0 12px}
 .meter{height:12px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;background:var(--paper)}
 .meter i{display:block;height:100%;width:0;background:var(--teal)}
 .dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
-.dots span{width:14px;height:14px;border-radius:4px;border:2px solid var(--ink);background:#fff;cursor:pointer}
+.dots span{width:14px;height:14px;border-radius:4px;border:2px solid var(--ink);background:var(--card);cursor:pointer}
 .dots span.ok{background:var(--teal)}.dots span.cur{outline:3px solid var(--mustard)}
-.bar{position:relative;height:16px;border:2px solid var(--ink);border-radius:99px;background:#fff;cursor:pointer;overflow:hidden}
+.bar{position:relative;height:16px;border:2px solid var(--ink);border-radius:99px;background:var(--card);cursor:pointer;overflow:hidden}
 .bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--mustard)}
 .bar .mk{position:absolute;top:0;bottom:0;opacity:.55}
 .center{text-align:center}
@@ -77,12 +81,12 @@ h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:17px}
 .vote .av{width:70px;height:70px;font-size:28px;margin:0 auto 10px;border-width:3px}
 .rank{display:flex;align-items:center;gap:14px;padding:12px 16px;margin-bottom:12px}
 .rank .n{font:900 28px "Arial Black",sans-serif;width:38px}
-.rank.win{background:var(--mustard)}
+.rank.win{background:var(--mustard);color:var(--dark)}.rank.win .muted{color:#3a3d1a}
 .ltable{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding-right:4px}
-.lrow{display:grid;grid-template-columns:100px 66px 66px 1fr auto;gap:6px;align-items:center;border:2px solid var(--ink);border-radius:10px;padding:6px;background:#fff}
-.lrow.sel{background:#fff6dc}
-.lrow input,.lrow select{border:1.5px solid var(--ink);border-radius:6px;padding:4px 6px;width:100%;min-width:0;background:#fff}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw}
+.lrow{display:grid;grid-template-columns:100px 66px 66px 1fr auto;gap:6px;align-items:center;border:2px solid var(--ink);border-radius:10px;padding:6px;background:var(--card)}
+.lrow.sel{background:#262238}
+.lrow input,.lrow select{border:1.5px solid var(--ink);border-radius:6px;padding:4px 6px;width:100%;min-width:0;background:var(--card)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--mustard);color:var(--dark);padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw}
 .muted{color:var(--muted)}
 .settings label{display:flex;align-items:center;gap:8px;margin:8px 0}
 .crown{width:90px;display:block;margin:0 auto 8px}
@@ -411,7 +415,19 @@ const YT_PRESETS=[
  {key:'shrek',title:'Shrek: Our Champion',blurb:'Farquaad picks a hero. Shrek wants his swamp.',yt:'aQqAUXKn7t4',start:147.5,end:201.5,
   roles:[{id:'farquaad',name:'Farquaad',color:'#6b4fd8'},{id:'shrek',name:'Shrek',color:'#5f8a1f'},{id:'captain',name:'Captain',color:'#c4661b'}],
   lines:[[1.5,2.8,'captain'],[3.4,10.7,'farquaad'],[10.85,11.75,'shrek'],[12.0,20.0,'farquaad'],[20.5,26.7,'shrek'],[27.0,28.0,'farquaad'],[28.4,31.1,'shrek'],[32.1,32.75,'farquaad'],[33.7,39.3,'farquaad'],[40.5,42.4,'shrek'],[42.6,44.3,'farquaad'],[45.35,46.6,'shrek'],[47.1,48.2,'farquaad'],[52.6,53.4,'shrek']]},
-].map(p=>({id:'y-'+p.key,kind:'yt',yt:p.yt,start:p.start,end:p.end,duration:p.end-p.start,title:p.title,blurb:p.blurb,roles:p.roles,lines:p.lines.map(([start,end,role])=>({start,end,role,text:''})),starter:true}));
+ {key:'darkknight',title:'The Dark Knight: Good Cop, Bat Cop',blurb:'The interrogation room.',yt:'dBqdU7mat84',start:23.5,end:93.5,
+  roles:[{id:'joker',name:'Joker',color:'#7a3fd0'},{id:'batman',name:'Batman',color:'#3a7bd5'}],
+  lines:[[1.0,5.1,'joker'],[6.7,7.5,'joker'],[8.8,13.2,'batman'],[15.8,29.0,'joker'],[29.2,29.9,'batman'],[30.8,38.5,'joker'],[40.1,42.1,'batman'],[43.4,54.8,'joker'],[55.1,57.7,'batman'],[58.1,68.9,'joker']]},
+ {key:'shrek2',title:'Shrek 2: Still the Same Donkey',blurb:'Shrek is handsome now. Donkey has notes.',yt:'LzJ1fo-oUpk',start:102.3,end:125,
+  roles:[{id:'shrek',name:'Shrek',color:'#5f8a1f'},{id:'donkey',name:'Donkey',color:'#8a8f99'}],
+  lines:[[0.5,4.0,'shrek'],[4.4,7.8,'donkey'],[10.2,12.6,'donkey'],[13.1,18.9,'donkey'],[19.5,21.4,'shrek']]},
+ {key:'spyfam1',anime:true,title:'Spy x Family: Anya Gets Adopted',blurb:'A spy, a crossword and a very small six-year-old.',yt:'iOgHa0xtRs8',start:0,end:59.2,
+  roles:[{id:'loid',name:'Loid',color:'#3a7bd5'},{id:'anya',name:'Anya',color:'#e0609a'},{id:'other',name:'Director',color:'#c4661b'}],
+  lines:[[0.3,2.3,'loid'],[4.5,5.75,'anya'],[5.85,9.7,'loid'],[11.2,15.6,'loid'],[16.3,30.1,'loid'],[34.5,40.0,'loid'],[41.1,41.9,'loid'],[42.7,46.5,'other'],[47.1,52.2,'loid'],[53.2,56.3,'anya'],[56.7,58.6,'other']]},
+ {key:'spyfam2',anime:true,title:'Spy x Family: New Mama Detected',blurb:'Anya picks a mama. Yor needs a date.',yt:'QWUjvOCsvuQ',start:0,end:55,
+  roles:[{id:'yor',name:'Yor',color:'#c0392b'},{id:'anya',name:'Anya',color:'#e0609a'},{id:'loid',name:'Loid',color:'#3a7bd5'}],
+  lines:[[0.6,7.3,'yor'],[7.8,15.5,'anya'],[15.7,21.0,'loid'],[21.4,29.3,'yor'],[30.3,35.6,'anya'],[35.75,36.5,'loid'],[37.1,39.6,'anya'],[39.8,42.0,'yor'],[42.1,48.7,'loid'],[49.6,51.8,'yor'],[53.7,54.3,'yor']]},
+].map(p=>({id:'y-'+p.key,kind:'yt',anime:!!p.anime,yt:p.yt,start:p.start,end:p.end,duration:p.end-p.start,title:p.title,blurb:p.blurb,roles:p.roles,lines:p.lines.map(([start,end,role])=>({start,end,role,text:''})),starter:true}));
 function allClips(){return[...YT_PRESETS,...STARTERS,...S.custom]}
 function rolePlayer(roleId){const i=S.cast[roleId];return i==null?null:S.players[i]}
 function lineCount(clip,roleId){return clip.lines.filter(l=>l.role===roleId).length}
@@ -446,7 +462,7 @@ SCREENS.hub=function(){
   for(const clip of allClips()){
     const el=document.createElement('div');el.className='card clip';
     el.innerHTML=`${clip.kind==='scene'?'<canvas width="480" height="270"></canvas>':clip.kind==='yt'?`<img alt="" loading="lazy" src="${ytThumb(clip.yt)}">`:'<div class="ph">YOUR CLIP</div>'}
-     <div class="meta"><h3>${clip.kind==='yt'?'<span class="ytbadge">YT</span>':''}${esc(clip.title)}</h3><div class="tags">${clip.roles.length} roles · ${clip.lines.length} lines · ${fmt(clip.duration)}</div>
+     <div class="meta"><h3>${clip.kind==='yt'?`<span class="ytbadge">${clip.anime?'ANIME':'MOVIE'}</span>`:''}${esc(clip.title)}</h3><div class="tags">${clip.roles.length} roles · ${clip.lines.length} lines · ${fmt(clip.duration)}</div>
      ${clip.blurb?`<div class="tags">${esc(clip.blurb)}</div>`:''}
      ${clip.starter?'':`<div class="row" style="margin-top:8px"><button class="btn sm" data-edit>Edit</button><button class="btn sm" data-rm>Delete</button></div>`}</div>`;
     if(clip.kind==='scene'){const cv=$('canvas',el),c=cv.getContext('2d');c.scale(480/1280,270/720);SCENES[clip.sceneId].draw(c,clip.lines[1].start+0.6,clip)}
