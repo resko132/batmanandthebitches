@@ -34,8 +34,12 @@ h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:17px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}}
 .stage-box{position:relative;border:3px solid var(--ink);border-radius:14px;overflow:hidden;box-shadow:6px 6px 0 var(--ink);background:#000;aspect-ratio:16/9}
-.stage{display:block;width:100%;height:100%}
-.react-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.stage{display:block;width:100%;height:100%;position:relative;z-index:2}
+.react-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+#ythost{position:fixed;z-index:1;pointer-events:none;visibility:hidden;border-radius:11px;overflow:hidden;background:#000}
+#ythost iframe{width:100%;height:100%;border:0;display:block}
+.clip img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-bottom:3px solid var(--ink);background:#000}
+.ytbadge{display:inline-block;font:900 11px/1 "Arial Black",sans-serif;background:var(--tomato);color:#fff;border-radius:6px;padding:3px 6px;margin-right:6px;vertical-align:2px}
 .pop{position:absolute;bottom:10%;font:900 34px/1 "Arial Black",sans-serif;color:#fff;-webkit-text-stroke:2px var(--ink);animation:rise 1.8s ease-out forwards}
 @keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-30px) scale(1.15)}100%{transform:translateY(-330px) scale(1);opacity:0}}
 .chip{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--ink);border-radius:999px;padding:4px 10px 4px 4px;background:#fff;font-weight:700}
@@ -131,8 +135,30 @@ async function getMic(){
 const micBuf=new Float32Array(1024);
 function micLevel(){if(!MICAN)return 0;MICAN.getFloatTimeDomainData(micBuf);let s=0;for(const v of micBuf)s+=v*v;return clamp(Math.sqrt(s/micBuf.length)*5,0,1)}
 
-const T={clip:null,playing:false,t0:0,pos:0,stopAt:Infinity,onEnd:null,sources:[]};
-function clock(){return T.playing?AC.currentTime-T.t0:T.pos}
+/* ---------------- YouTube clips (played straight from YouTube, never copied) ---------------- */
+const YT_HOST=document.createElement('div');YT_HOST.id='ythost';YT_HOST.innerHTML='<div id="ytp"></div>';document.body.appendChild(YT_HOST);
+let YTP=null,ytReadyP=null,YT_ERR=null,ytVol=-1;
+function ytLoad(){
+  if(ytReadyP)return ytReadyP;
+  ytReadyP=new Promise((res,rej)=>{
+    window.onYouTubeIframeAPIReady=()=>{
+      const pv={controls:0,disablekb:1,rel:0,playsinline:1,iv_load_policy:3,fs:0,cc_load_policy:0};
+      if(location.protocol.startsWith('http'))pv.origin=location.origin;
+      YTP=new YT.Player('ytp',{width:'100%',height:'100%',playerVars:pv,events:{onReady:()=>res(YTP),onError:e=>{YT_ERR=e.data}}})};
+    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytReadyP=null;rej(new Error('YouTube did not load'))};document.head.appendChild(s)});
+  return ytReadyP}
+function waitFor(fn,ms){return new Promise(res=>{const t0=performance.now();const f=()=>{if(fn())return res(true);if(performance.now()-t0>ms)return res(false);setTimeout(f,30)};f()})}
+function ytParse(url){url=String(url).trim();const m=url.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/)||url.match(/^([\w-]{11})$/);if(!m)return null;const tm=url.match(/[?&](?:t|start)=(\d+)/);return{id:m[1],t:tm?+tm[1]:0}}
+function ytThumb(id){return'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}
+async function ytCue(clip){
+  await ytLoad();YT_ERR=null;
+  YTP.cueVideoById({videoId:clip.yt,startSeconds:clip.start});
+  await waitFor(()=>{const s=YTP.getPlayerState();return s===5||s===2||YT_ERR!=null},6000);
+  if(YT_ERR!=null)throw new Error('yt'+YT_ERR)}
+function ytSetVol(v){v=Math.round(v);if(YTP&&v!==ytVol){ytVol=v;YTP.setVolume(v)}}
+
+const T={clip:null,playing:false,t0:0,pos:0,stopAt:Infinity,onEnd:null,sources:[],opts:null,stalled:false,stallPos:0,seq:0};
+function clock(){return!T.playing?T.pos:T.stalled?T.stallPos:AC.currentTime-T.t0}
 function seekVideo(t){return new Promise(r=>{if(Math.abs(VIDEO.currentTime-t)<0.02&&VIDEO.readyState>=2)return r();let done=false;const f=()=>{if(done)return;done=true;VIDEO.removeEventListener('seeked',f);r()};VIDEO.addEventListener('seeked',f);VIDEO.currentTime=t;setTimeout(f,1500)})}
 async function setClip(clip){
   stopPlay();T.clip=clip;T.pos=0;
@@ -140,28 +166,62 @@ async function setClip(clip){
     if(!clip._url)clip._url=URL.createObjectURL(clip.blob);
     if(VIDEO.src!==clip._url){VIDEO.src=clip._url;await new Promise(r=>{VIDEO.onloadeddata=r;VIDEO.onerror=r;setTimeout(r,4000)})}
   }else{VIDEO.pause()}
+  if(clip.kind==='yt'){
+    if(location.protocol==='file:')toast('YouTube clips only play on the website, not from the file on your PC.');
+    try{await ytCue(clip)}catch(e){toast('That YouTube video will not play here (it may block other sites or be gone).');return false}
+  }else if(YTP&&YTP.pauseVideo){YTP.pauseVideo()}
+  return true
 }
 function stopSources(){for(const s of T.sources){try{s.stop()}catch{}}T.sources=[]}
 function stopPlay(){
-  if(T.playing){T.pos=clock();T.playing=false}
+  T.seq++;
+  if(T.playing){T.pos=clock();T.playing=false}T.stalled=false;
   VIDEO.pause();stopSources();
+  if(YTP&&YTP.pauseVideo&&T.clip&&T.clip.kind==='yt')YTP.pauseVideo();
   if(AC){clipGain.gain.cancelScheduledValues(AC.currentTime);clipGain.gain.setValueAtTime(1,AC.currentTime)}
 }
 function mergeRanges(r){r=r.filter(x=>x[1]>x[0]).sort((a,b)=>a[0]-b[0]);const o=[];for(const x of r){const l=o[o.length-1];if(l&&x[0]<=l[1]+0.45)l[1]=Math.max(l[1],x[1]);else o.push([x[0],x[1]])}return o}
 async function play(from,{takes=[],duck=[],duckLevel=0.1,stopAt=Infinity,onEnd=null}={}){
-  audio();stopPlay();const clip=T.clip;from=clamp(from,0,clip.duration-0.05);
+  audio();stopPlay();const clip=T.clip;from=clamp(from,0,clip.duration-0.05);const seq=T.seq;
   if(clip.kind==='video'){VIDEO.muted=false;await seekVideo(from);try{await VIDEO.play()}catch(e){}}
-  T.t0=AC.currentTime-from;T.pos=from;T.playing=true;T.stopAt=Math.min(stopAt,clip.duration);T.onEnd=onEnd;
+  if(clip.kind==='yt'){
+    if(!YTP)return false;
+    const want=clip.start+from;ytVol=-1;ytSetVol(100);YTP.seekTo(want,true);YTP.playVideo();
+    let last=-1;
+    const ok=await waitFor(()=>{if(T.seq!==seq)return true;const s=YTP.getPlayerState(),ct=YTP.getCurrentTime();const fresh=last>=0&&ct!==last;last=ct;return s===1&&fresh&&ct>=want-0.1&&ct<want+1.5},10000);
+    if(T.seq!==seq)return false;
+    if(!ok){YTP.pauseVideo();toast('YouTube would not start the video. Press play again.');return false}
+    from=clamp(YTP.getCurrentTime()-clip.start,0,clip.duration);
+  }
+  if(T.seq!==seq)return false;
+  T.t0=AC.currentTime-from;T.pos=from;T.playing=true;T.stalled=false;T.stopAt=Math.min(stopAt,clip.duration);T.onEnd=onEnd;
+  T.opts={takes,duck:mergeRanges(duck),duckLevel};
+  if(clip.kind==='yt'){scheduleTakes(from);return true}
   const g=clipGain.gain,base=AC.currentTime;g.cancelScheduledValues(base);
   const ranges=mergeRanges(duck);g.setValueAtTime(ranges.some(([a,b])=>from>=a&&from<b)?duckLevel:1,base);
   for(const[a,b]of ranges){if(b<=from)continue;const ta=T.t0+a,tb=T.t0+b;
     if(a>from){g.setValueAtTime(1,Math.max(base,ta-0.1));g.linearRampToValueAtTime(duckLevel,Math.max(base,ta))}
     g.setValueAtTime(duckLevel,Math.max(base,tb));g.linearRampToValueAtTime(1,tb+0.15)}
-  for(const tk of takes){
+  scheduleTakes(from);return true;
+}
+function scheduleTakes(from){
+  stopSources();
+  for(const tk of T.opts.takes){
     const a=tk.playFrom,b=tk.playTo;if(b<=from)continue;
     const st=Math.max(a,from),off=st-tk.recFrom+tk.lat;if(off>=tk.buf.duration)continue;
     const s=AC.createBufferSource();s.buffer=tk.buf;s.connect(master);
     s.start(Math.max(AC.currentTime,T.t0+st),Math.max(0,off),b-st);T.sources.push(s)}
+}
+function ytFrame(t){
+  // YouTube is the clock: freeze while it buffers, re-anchor when it drifts, duck its volume under dubbed lines
+  const st=YTP.getPlayerState();
+  if(st===0){if(T.playing&&t<T.stopAt){T.stopAt=t}return t}
+  if(st!==1){if(!T.stalled){T.stallPos=t;T.stalled=true;stopSources();if(REC)REC.aborted=true}return T.stallPos}
+  const vt=YTP.getCurrentTime()-T.clip.start;
+  if(T.stalled||Math.abs(vt-t)>0.35){if(REC&&!T.stalled)REC.aborted=true;T.stalled=false;T.t0=AC.currentTime-vt;t=vt;scheduleTakes(vt)}
+  const o=T.opts;let v=100;
+  for(const[a,b]of o.duck){if(t>=a-0.15&&t<b){v=o.duckLevel*100;break}}
+  ytSetVol(v);return t
 }
 
 /* ---------------- drawing helpers ---------------- */
@@ -288,22 +348,24 @@ throne:{title:'Royal Pain',blurb:'A king, a knight, and a frog named Gerald.',du
 const STARTERS=Object.entries(SCENES).map(([id,s])=>({id:'s-'+id,kind:'scene',sceneId:id,title:s.title,blurb:s.blurb,duration:s.duration,roles:s.roles,lines:s.lines.map(([start,end,role,text])=>({start,end,role,text})),starter:true}));
 
 function drawStage(t){
-  const c=CTX,clip=T.clip;c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';c.fillRect(0,0,1280,720);if(!clip)return;
-  if(clip.kind==='scene'){SCENES[clip.sceneId].draw(c,t,clip)}
+  const c=CTX,clip=T.clip;c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';
+  if(clip&&clip.kind==='yt')c.clearRect(0,0,1280,720);else c.fillRect(0,0,1280,720);if(!clip)return;
+  if(clip.kind==='yt'){}
+  else if(clip.kind==='scene'){SCENES[clip.sceneId].draw(c,t,clip)}
   else if(VIDEO.videoWidth){const k=Math.min(1280/VIDEO.videoWidth,720/VIDEO.videoHeight),w=VIDEO.videoWidth*k,h=VIDEO.videoHeight*k;c.drawImage(VIDEO,(1280-w)/2,(720-h)/2,w,h)}
   const mode=UI.subs||'subs';
   const act=clip.lines.filter(l=>t>=l.start-0.05&&t<=l.end+0.15);
   act.forEach((l,i)=>{const role=clip.roles.find(r=>r.id===l.role)||{name:'?',color:'#888'};
     if(mode==='subs'){
-      c.font='800 34px "Segoe UI",sans-serif';const txt=l.text||'';const name=role.name.toUpperCase();
+      c.font='800 34px "Segoe UI",sans-serif';const txt=l.text||'. . .';const name=role.name.toUpperCase();
       c.font='900 20px "Arial Black",sans-serif';const nw=c.measureText(name).width;c.font='800 32px "Segoe UI",sans-serif';const tw=c.measureText(txt).width;
-      const w=Math.min(1220,Math.max(nw,tw)+40),x=640-w/2,y=600-i*96;
+      const w=Math.min(1220,Math.max(nw,tw)+40),x=640-w/2,y=clip.kind==='yt'?18+i*96:600-i*96;
       c.fillStyle='rgba(20,18,15,.82)';rrect(c,x,y,w,86,14);c.fill();
       c.fillStyle=role.color;c.font='900 20px "Arial Black",sans-serif';c.textAlign='center';c.fillText(name,640,y+28);
       c.fillStyle='#fff';c.font='800 32px "Segoe UI",sans-serif';c.fillText(txt,640,y+68,1190);c.textAlign='left';
     }else if(mode==='names'){
       const pi=S.cast[l.role];if(pi==null)return;const p=S.players[pi];if(!p)return;
-      const label=p.name+'  as  '+role.name;c.font='900 22px "Arial Black",sans-serif';const w=c.measureText(label).width+64,y=640-i*58;
+      const label=p.name+'  as  '+role.name;c.font='900 22px "Arial Black",sans-serif';const w=c.measureText(label).width+64,y=clip.kind==='yt'?18+i*58:640-i*58;
       c.fillStyle='rgba(20,18,15,.8)';rrect(c,24,y,w,46,23);c.fill();ell(c,48,y+23,15,15);fs(c,p.color,3);
       c.fillStyle='#fff';c.fillText(label,72,y+31);
     }});
@@ -314,12 +376,16 @@ function drawStage(t){
 const UI={tick:null,overlay:null,subs:'subs'};
 function frame(){
   requestAnimationFrame(frame);
-  if(!T.clip)return;
+  if(!T.clip){YT_HOST.style.visibility='hidden';return}
   let t=clock();
+  if(T.playing&&T.clip.kind==='yt'&&YTP){t=ytFrame(t);if(REC&&REC.aborted&&!REC.stopping)finishRec(true)}
   if(T.playing){
     if(t>=T.stopAt){const cb=T.onEnd;stopPlay();T.pos=T.stopAt;t=T.pos;cb&&cb()}
     else if(T.clip.kind==='video'&&!VIDEO.paused&&Math.abs(VIDEO.currentTime-t)>0.15)VIDEO.currentTime=t;
   }
+  const showYT=T.clip.kind==='yt'&&STAGE.isConnected;
+  if(showYT){const r=STAGE.getBoundingClientRect();Object.assign(YT_HOST.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',visibility:'visible'})}
+  else if(YT_HOST.style.visibility!=='hidden')YT_HOST.style.visibility='hidden';
   if(STAGE.isConnected)drawStage(t);
   UI.tick&&UI.tick(t);
 }
@@ -336,7 +402,17 @@ function go(screen){
 function mountStage(){const slot=$('.stage-slot');if(slot)slot.appendChild(STAGE)}
 function stageHTML(){return`<div class="stage-box"><div class="stage-slot" style="width:100%;height:100%"></div><div class="react-layer"></div></div>`}
 function avatar(p,size){return`<span class="av" style="background:${p.color}${size?`;width:${size}px;height:${size}px`:''}">${esc((p.name[0]||'?').toUpperCase())}</span>`}
-function allClips(){return[...STARTERS,...S.custom]}
+/* Famous scenes, played from the official Movieclips uploads on YouTube. Line times are seconds into the clip part.
+   No script is stored: players use "Hear the original" and say it their way. */
+const YT_PRESETS=[
+ {key:'rush',title:'Rush Hour: The Words Out of My Mouth',blurb:'Airport pickup gone wrong.',yt:'0Rl9Cxc7uZA',start:8.5,end:71.5,
+  roles:[{id:'carter',name:'Carter',color:'#e8432e'},{id:'lee',name:'Lee',color:'#1f8a84'}],
+  lines:[[0.5,2.8,'lee'],[3.1,4.9,'carter'],[8.7,16.0,'carter'],[16.7,21.5,'carter'],[22.8,23.8,'lee'],[24.9,26.3,'carter'],[26.7,34.2,'carter'],[35.8,40.6,'carter'],[44.7,45.7,'carter'],[47.5,51.4,'carter'],[53.0,54.4,'carter'],[57.1,62.9,'carter']]},
+ {key:'shrek',title:'Shrek: Our Champion',blurb:'Farquaad picks a hero. Shrek wants his swamp.',yt:'aQqAUXKn7t4',start:147.5,end:201.5,
+  roles:[{id:'farquaad',name:'Farquaad',color:'#6b4fd8'},{id:'shrek',name:'Shrek',color:'#5f8a1f'},{id:'captain',name:'Captain',color:'#c4661b'}],
+  lines:[[1.5,2.8,'captain'],[3.4,10.7,'farquaad'],[10.85,11.75,'shrek'],[12.0,20.0,'farquaad'],[20.5,26.7,'shrek'],[27.0,28.0,'farquaad'],[28.4,31.1,'shrek'],[32.1,32.75,'farquaad'],[33.7,39.3,'farquaad'],[40.5,42.4,'shrek'],[42.6,44.3,'farquaad'],[45.35,46.6,'shrek'],[47.1,48.2,'farquaad'],[52.6,53.4,'shrek']]},
+].map(p=>({id:'y-'+p.key,kind:'yt',yt:p.yt,start:p.start,end:p.end,duration:p.end-p.start,title:p.title,blurb:p.blurb,roles:p.roles,lines:p.lines.map(([start,end,role])=>({start,end,role,text:''})),starter:true}));
+function allClips(){return[...YT_PRESETS,...STARTERS,...S.custom]}
 function rolePlayer(roleId){const i=S.cast[roleId];return i==null?null:S.players[i]}
 function lineCount(clip,roleId){return clip.lines.filter(l=>l.role===roleId).length}
 
@@ -369,21 +445,25 @@ SCREENS.hub=function(){
   const shelf=$('#shelf');
   for(const clip of allClips()){
     const el=document.createElement('div');el.className='card clip';
-    el.innerHTML=`${clip.kind==='scene'?'<canvas width="480" height="270"></canvas>':'<div class="ph">YOUR CLIP</div>'}
-     <div class="meta"><h3>${esc(clip.title)}</h3><div class="tags">${clip.roles.length} roles · ${clip.lines.length} lines · ${fmt(clip.duration)}</div>
+    el.innerHTML=`${clip.kind==='scene'?'<canvas width="480" height="270"></canvas>':clip.kind==='yt'?`<img alt="" loading="lazy" src="${ytThumb(clip.yt)}">`:'<div class="ph">YOUR CLIP</div>'}
+     <div class="meta"><h3>${clip.kind==='yt'?'<span class="ytbadge">YT</span>':''}${esc(clip.title)}</h3><div class="tags">${clip.roles.length} roles · ${clip.lines.length} lines · ${fmt(clip.duration)}</div>
      ${clip.blurb?`<div class="tags">${esc(clip.blurb)}</div>`:''}
      ${clip.starter?'':`<div class="row" style="margin-top:8px"><button class="btn sm" data-edit>Edit</button><button class="btn sm" data-rm>Delete</button></div>`}</div>`;
     if(clip.kind==='scene'){const cv=$('canvas',el),c=cv.getContext('2d');c.scale(480/1280,270/720);SCENES[clip.sceneId].draw(c,clip.lines[1].start+0.6,clip)}
     el.onclick=e=>{if(e.target.closest('[data-edit]'))return openEditor(clip);if(e.target.closest('[data-rm]')){if(confirm('Delete "'+clip.title+'"?'))DB.del(clip.id).then(()=>{S.custom=S.custom.filter(c=>c!==clip);go('hub')});return}
       startClip(clip)};
     shelf.appendChild(el)}
+  const yt=document.createElement('form');yt.className='card clip add';yt.style.cursor='default';
+  yt.innerHTML='<div style="padding:14px;width:100%">Paste a YouTube link<div class="row" style="margin-top:10px;flex-wrap:nowrap"><input class="input grow" name="u" placeholder="youtube.com/watch?v=..." style="font:14px Segoe UI,sans-serif"><button class="btn sm teal">Go</button></div></div>';
+  yt.onsubmit=e=>{e.preventDefault();const v=ytParse(yt.u.value);if(!v)return toast('That does not look like a YouTube link.');openEditor(null,null,v)};
+  shelf.appendChild(yt);
   const add=document.createElement('div');add.className='card clip add';add.innerHTML='+ Add your own clip<input type="file" accept="video/*" hidden>';
   const fi=$('input',add);add.onclick=e=>{if(e.target!==fi)fi.click()};fi.onchange=()=>{const f=fi.files[0];if(f)openEditor(null,f)};
   shelf.appendChild(add);
 };
 async function startClip(clip){
   if(!S.players.length){toast('Add at least one player first.');$('#pname')&&$('#pname').focus();return}
-  S.clip=clip;S.takes={};S.votes={};await setClip(clip);autoCast(false);go('cast');
+  S.clip=clip;S.takes={};S.votes={};if(await setClip(clip)===false)return;autoCast(false);go('cast');
 }
 function autoCast(shuffle){
   const clip=S.clip,roles=[...clip.roles].sort((a,b)=>lineCount(clip,b.id)-lineCount(clip,a.id));
@@ -443,10 +523,10 @@ SCREENS.record=function(){
    <button class="btn sm" id="ctx">Hear the whole scene so far</button></div>
    <div class="grid2"><div>${stageHTML()}</div><div>
    <div class="card linecard" style="--c:${role.color}"><div class="row"><b style="color:${role.color}">${esc(role.name.toUpperCase())}</b><span class="grow"></span><span class="muted">Line ${S.recL+1} of ${q.lines.length} · ${fmt(line.start)}</span></div>
-    <div class="linetext">${esc(line.text||'(no script, ad-lib it)')}</div>
+    <div class="linetext">${line.text?esc(line.text):'<span class="muted" style="font-size:18px">No script here. Hit <b>Hear the original</b>, then say it your way.</span>'}</div>
     <div class="meter"><i id="lvl"></i></div>
     <div class="row" style="margin-top:14px"><button class="btn big red grow" id="rec">${S.takes[line.k]?'Redo':'Record'}</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn sm" id="hear" ${S.takes[line.k]?'':'disabled'}>Hear it</button><button class="btn sm" id="prev" ${S.recL?'':'disabled'}>Prev</button><span class="grow"></span><button class="btn sm ${S.takes[line.k]?'gold':''}" id="next">${S.recL<q.lines.length-1?'Next line':'Done'}</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="orig">Hear the original</button><button class="btn sm" id="hear" ${S.takes[line.k]?'':'disabled'}>Hear mine</button><button class="btn sm" id="prev" ${S.recL?'':'disabled'}>Prev</button><span class="grow"></span><button class="btn sm ${S.takes[line.k]?'gold':''}" id="next">${S.recL<q.lines.length-1?'Next line':'Done'}</button></div>
     <div class="dots">${q.lines.map((l,i)=>`<span class="${S.takes[l.k]?'ok':''} ${i===S.recL?'cur':''}" data-i="${i}" title="Line ${i+1}"></span>`).join('')}</div>
     <p class="muted" style="font-size:13px;margin:12px 0 0">A 3-2-1 counts you in. Recording stops by itself after the line.</p></div></div></div>`;
   mountStage();T.pos=Math.max(0,line.start-0.4);
@@ -459,6 +539,7 @@ SCREENS.record=function(){
   UI.tick=()=>{const m=$('#lvl');if(m)m.style.width=(micLevel()*100)+'%'};
   const leave=fn=>()=>{if(REC)return;fn()};
   $('#rec').onclick=()=>REC?finishRec(true):recordLine(line);
+  $('#orig').onclick=leave(()=>play(line.start-1,{stopAt:line.end+0.4}));
   $('#hear').onclick=leave(()=>play(line.start-1.5,{takes:takeList(),duck:dubRanges(),stopAt:line.end+0.9}));
   $('#ctx').onclick=leave(()=>{const lt=Math.max(...q.lines.map(l=>l.end));play(0,{takes:takeList(),duck:dubRanges(),stopAt:Math.min(clip.duration,lt+1)})});
   $('#prev').onclick=leave(()=>{S.recL--;go('record')});
@@ -477,15 +558,19 @@ async function recordLine(line){
   const started=new Promise(r=>rec.onstart=r);rec.start();await started;const recAC=AC.currentTime;
   const mute=S.settings.origWhileRec?[[line.start-0.1,to]]:[[0,clip.duration]];
   REC={line,rec,chunks,recAC,cancel:false};
-  $('#rec').textContent='Stop';$$('#hear,#prev,#next,#ctx').forEach(b=>b.disabled=true);
-  await play(from,{takes:takeList(line.k),duck:[...mute,...dubRanges(line.k)],duckLevel:0,stopAt:to,onEnd:()=>finishRec(false)});
-  REC.recFrom=REC.recAC-T.t0;
+  $('#rec').textContent='Stop';$$('#hear,#orig,#prev,#next,#ctx').forEach(b=>b.disabled=true);
+  const R=REC;
+  const ok=await play(from,{takes:takeList(line.k),duck:[...mute,...dubRanges(line.k)],duckLevel:0,stopAt:to,onEnd:()=>finishRec(false)});
+  if(REC!==R)return;
+  if(!ok){R.aborted=true;return finishRec(true)}
+  R.recFrom=R.recAC-T.t0;
 }
 async function finishRec(early){
   if(!REC||REC.stopping)return;const R=REC;R.stopping=true;
-  if(R.recFrom==null)R.recFrom=R.recAC-T.t0;
+  if(R.recFrom==null)R.aborted=true;
   stopPlay();
   const stopped=new Promise(r=>R.rec.onstop=r);try{R.rec.stop()}catch{}await stopped;
+  if(R.aborted){REC=null;toast(S.clip.kind==='yt'?'The video stalled, so that take was thrown out. Try again.':'Stopped before the line started.');if(S.screen==='record')go('record');return}
   try{
     const blob=new Blob(R.chunks,{type:R.rec.mimeType||'audio/webm'});
     const buf=await AC.decodeAudioData(await blob.arrayBuffer());
@@ -555,6 +640,7 @@ SCREENS.results=function(){
   $('#save').onclick=exportVideo;
 };
 async function exportVideo(){
+  if(S.clip.kind==='yt')return toast('YouTube clips can only be watched here, not saved as a video. Saving works on the cartoon scenes and your own uploaded clips.');
   if(!STAGE.captureStream||!window.MediaRecorder)return toast('This browser cannot save video. Try Chrome or Edge.');
   audio();const b=$('#save');b.disabled=true;
   const stream=new MediaStream([...STAGE.captureStream(30).getVideoTracks(),...exportDest.stream.getAudioTracks()]);
@@ -572,9 +658,18 @@ async function exportVideo(){
 
 /* ---------------- clip editor ---------------- */
 let E=null;
-async function openEditor(clip,file){
-  if(clip)E={id:clip.id,title:clip.title,blob:clip.blob,roles:clip.roles.map(r=>({...r})),lines:clip.lines.map(l=>({...l})),sel:0};
-  else E={id:'c-'+Date.now(),title:file.name.replace(/\.[^.]+$/,'').slice(0,40),blob:file,roles:[{id:'r1',name:'Character 1',color:ROLE_COLORS[0]},{id:'r2',name:'Character 2',color:ROLE_COLORS[1]}],lines:[],sel:0};
+async function openEditor(clip,file,yt){
+  const defRoles=()=>[{id:'r1',name:'Character 1',color:ROLE_COLORS[0]},{id:'r2',name:'Character 2',color:ROLE_COLORS[1]}];
+  if(clip)E={id:clip.starter?'c-'+Date.now():clip.id,kind:clip.kind,title:clip.title,blob:clip.blob,yt:clip.yt,start:clip.start,end:clip.end,roles:clip.roles.map(r=>({...r})),lines:clip.lines.map(l=>({...l})),sel:0};
+  else if(yt)E={id:'c-'+Date.now(),kind:'yt',title:'YouTube clip',yt:yt.id,start:yt.t,end:yt.t+45,roles:defRoles(),lines:[],sel:0};
+  else E={id:'c-'+Date.now(),kind:'video',title:file.name.replace(/\.[^.]+$/,'').slice(0,40),blob:file,roles:defRoles(),lines:[],sel:0};
+  if(E.kind==='yt'){
+    E.clip={id:E.id,kind:'yt',yt:E.yt,start:E.start,end:E.end,title:E.title,duration:E.end-E.start,roles:E.roles,lines:E.lines};
+    if(await setClip(E.clip)===false)return go('hub');
+    const full=YTP.getDuration&&YTP.getDuration();E.full=full||0;
+    if(full&&!clip){E.end=Math.min(full,E.start+45);E.clip.end=E.end;E.clip.duration=E.end-E.start}
+    try{const t=YTP.getVideoData&&YTP.getVideoData().title;if(t&&!clip)E.title=E.clip.title=t.slice(0,40)}catch{}
+    return go('editor')}
   E.clip={id:E.id,kind:'video',blob:E.blob,title:E.title,duration:1,roles:E.roles,lines:E.lines};
   await setClip(E.clip);
   let d=VIDEO.duration;if(!isFinite(d)){VIDEO.currentTime=1e7;await new Promise(r=>{VIDEO.onseeked=r;setTimeout(r,1500)});d=VIDEO.duration;VIDEO.currentTime=0}
@@ -587,7 +682,7 @@ SCREENS.editor=function(){
     <button class="btn" id="cancel">Cancel</button><button class="btn red" id="save">Save clip</button></div>
    <div class="grid2"><div>${stageHTML()}
     <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn" id="pp">Play</button><div class="bar grow" id="bar"><div class="fill"></div></div><span id="tm" class="muted" style="width:96px;text-align:right"></span></div>
-    <div class="card" style="margin-top:20px"><p class="label">How to mark lines</p><p style="margin:0">Play the clip. When a character starts talking, hit <b>New line here</b>. When they stop, hit <b>End</b> on that row. Pick who says it and type what they say (it shows as a subtitle while recording). Players dub these lines; the clip's own voice ducks under them.</p></div>
+    <div class="card" style="margin-top:20px">${clip.kind==='yt'?`<p class="label">Which part of the video</p><div class="row" style="margin-bottom:14px">From <input class="input" id="ys" type="number" step="0.5" min="0" style="width:90px" value="${E.start}"> to <input class="input" id="ye" type="number" step="0.5" min="1" style="width:90px" value="${E.end}"> seconds of the YouTube video${E.full?` <span class="muted">(it is ${Math.floor(E.full)}s long)</span>`:''}</div>`:''}<p class="label">How to mark lines</p><p style="margin:0">Play the clip. When a character starts talking, hit <b>New line here</b>. When they stop, hit <b>End</b> on that row. Pick who says it and type what they say (it shows as a subtitle while recording). Players dub these lines; the clip's own voice ducks under them.</p></div>
    </div><div>
     <div class="card"><p class="label">Characters</p><div id="roles" style="display:flex;flex-direction:column;gap:8px"></div><button class="btn sm" id="addrole" style="margin-top:10px">+ Character</button></div>
     <div class="card" style="margin-top:20px"><div class="row" style="margin-bottom:10px"><p class="label grow" style="margin:0">Lines</p><button class="btn sm gold" id="newline">New line here</button></div><div class="ltable" id="lines"></div></div>
@@ -618,6 +713,7 @@ SCREENS.editor=function(){
     const l={start:+t.toFixed(2),end:Math.min(clip.duration,+t.toFixed(2)+2),role:last?last.role:E.roles[0].id,text:''};E.lines.push(l);drawLines();E.sel=E.lines.indexOf(l);drawLines();
     const inp=$(`[data-row="${E.sel}"] [data-f=text]`);inp&&inp.focus({preventScroll:true})};
   $('#title').oninput=e=>E.title=e.target.value;
+  if(clip.kind==='yt'){const upd=()=>{const a=Math.max(0,+$('#ys').value||0),b=Math.max(a+1,+$('#ye').value||a+1);E.start=clip.start=a;E.end=clip.end=b;clip.duration=b-a;stopPlay();T.pos=0;drawLines()};$('#ys').onchange=upd;$('#ye').onchange=upd}
   $('#pp').onclick=()=>{if(T.playing)stopPlay();else play(T.pos>=clip.duration-0.1?0:T.pos)};
   $('#bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();const t=(e.clientX-r.left)/r.width*clip.duration;if(T.playing)play(t);else{T.pos=t;seekVideo(t)}};
   UI.tick=t=>{const f=$('#bar .fill');if(f)f.style.width=(t/clip.duration*100)+'%';$('#tm').textContent=fmt(t)+' / '+fmt(clip.duration);$('#pp').textContent=T.playing?'Pause':'Play'};
@@ -626,7 +722,7 @@ SCREENS.editor=function(){
     if(!E.roles.length)return toast('Add at least one character.');
     const lines=E.lines.filter(l=>l.end>l.start&&E.roles.some(r=>r.id===l.role));if(!lines.length)return toast('Mark at least one line.');
     const used=E.roles.filter(r=>lines.some(l=>l.role===r.id));
-    const c={id:E.id,kind:'video',title:E.title.trim()||'My clip',blob:E.blob,duration:clip.duration,roles:used.map(r=>({...r,name:r.name.trim()||'Character'})),lines:lines.map(l=>({start:l.start,end:l.end,role:l.role,text:l.text})),created:Date.now()};
+    const c={id:E.id,kind:clip.kind,title:E.title.trim()||'My clip',blob:E.blob,yt:clip.yt,start:clip.start,end:clip.end,duration:clip.duration,roles:used.map(r=>({...r,name:r.name.trim()||'Character'})),lines:lines.map(l=>({start:l.start,end:l.end,role:l.role,text:l.text})),created:Date.now()};
     try{await DB.put(c)}catch(e){toast('Saved for this session only (storage is full).')}
     S.custom=S.custom.filter(x=>x.id!==c.id);S.custom.push(c);toast('Clip saved.');go('hub')};
 };
