@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>zjgame - the dubbing party game</title>
+<style>
+:root{--paper:#f4ecd8;--paper2:#ebe0c5;--ink:#1d1a16;--tomato:#e8432e;--teal:#1f8a84;--mustard:#f2b134;--muted:#6f6656}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.4 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.top{display:flex;align-items:center;gap:18px;padding:10px 22px;border-bottom:3px solid var(--ink);background:var(--paper2);position:relative}
+.top::before{content:"";position:absolute;left:0;right:0;bottom:-11px;height:8px;background:repeating-linear-gradient(-45deg,var(--ink) 0 14px,var(--paper) 14px 28px);border-bottom:3px solid var(--ink)}
+.brand{font:900 26px/1 "Arial Black","Segoe UI Black",sans-serif;letter-spacing:-.5px;cursor:pointer;user-select:none}
+.brand span{color:var(--tomato)}
+#steps{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+#steps b{font:800 12px/1 "Arial Black",sans-serif;text-transform:uppercase;padding:7px 10px;border:2px solid var(--ink);border-radius:999px;opacity:.35}
+#steps b.on{opacity:1;background:var(--mustard)}
+#steps b.done{opacity:.7;background:#fff}
+main{max-width:1240px;margin:0 auto;padding:34px 22px 60px}
+h1,h2,h3{font-family:"Arial Black","Segoe UI Black",sans-serif;margin:0;letter-spacing:-.5px}
+h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:17px}
+.sub{color:var(--muted);margin:6px 0 0}
+.card{background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:3px solid var(--ink);border-radius:12px;background:#fff;padding:10px 16px;font-weight:800;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .06s,box-shadow .06s;white-space:nowrap}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.red{background:var(--tomato);color:#fff}.btn.teal{background:var(--teal);color:#fff}.btn.gold{background:var(--mustard)}
+.btn.big{font-size:19px;padding:14px 24px;font-family:"Arial Black",sans-serif}
+.btn.sm{padding:6px 10px;font-size:13px;box-shadow:2px 2px 0 var(--ink);border-width:2px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.stage-box{position:relative;border:3px solid var(--ink);border-radius:14px;overflow:hidden;box-shadow:6px 6px 0 var(--ink);background:#000;aspect-ratio:16/9}
+.stage{display:block;width:100%;height:100%}
+.react-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;bottom:10%;font:900 34px/1 "Arial Black",sans-serif;color:#fff;-webkit-text-stroke:2px var(--ink);animation:rise 1.8s ease-out forwards}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-30px) scale(1.15)}100%{transform:translateY(-330px) scale(1);opacity:0}}
+.chip{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--ink);border-radius:999px;padding:4px 10px 4px 4px;background:#fff;font-weight:700}
+.av{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);display:inline-grid;place-items:center;font:900 12px/1 "Arial Black",sans-serif;color:#fff;flex:none}
+.x{border:0;background:none;cursor:pointer;font-weight:900;padding:0 2px;color:var(--muted)}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:14px}
+.clip{cursor:pointer;padding:0;overflow:hidden}
+.clip canvas,.clip .ph{display:block;width:100%;aspect-ratio:16/9;border-bottom:3px solid var(--ink)}
+.clip .ph{background:repeating-linear-gradient(45deg,var(--paper2) 0 16px,var(--paper) 16px 32px);display:grid;place-items:center;font:900 15px "Arial Black",sans-serif;color:var(--muted)}
+.clip .meta{padding:10px 12px}
+.clip .tags{font-size:12px;color:var(--muted);margin-top:3px}
+.clip.add{display:grid;place-items:center;min-height:200px;border-style:dashed;box-shadow:none;background:transparent;font:900 18px "Arial Black",sans-serif}
+.input{border:2px solid var(--ink);border-radius:10px;padding:9px 12px;background:#fff;min-width:0}
+.label{font:800 12px/1 "Arial Black",sans-serif;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 8px}
+.roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.role{cursor:pointer;border-top:12px solid var(--c)}
+.role.sel{outline:4px solid var(--mustard);outline-offset:2px}
+.slot{margin-top:10px;border:2px dashed var(--ink);border-radius:10px;padding:8px;min-height:44px;display:flex;align-items:center}
+.pl{cursor:pointer}.pl.sel{background:var(--mustard)}
+.linecard{border-left:14px solid var(--c)}
+.linetext{font:900 26px/1.2 "Arial Black",sans-serif;margin:8px 0 12px}
+.meter{height:12px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;background:var(--paper)}
+.meter i{display:block;height:100%;width:0;background:var(--teal)}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.dots span{width:14px;height:14px;border-radius:4px;border:2px solid var(--ink);background:#fff;cursor:pointer}
+.dots span.ok{background:var(--teal)}.dots span.cur{outline:3px solid var(--mustard)}
+.bar{position:relative;height:16px;border:2px solid var(--ink);border-radius:99px;background:#fff;cursor:pointer;overflow:hidden}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--mustard)}
+.bar .mk{position:absolute;top:0;bottom:0;opacity:.55}
+.center{text-align:center}
+.hand{min-height:60vh;display:grid;place-items:center;text-align:center}
+.hand .av{width:90px;height:90px;font-size:38px;border-width:4px;margin:0 auto 18px}
+.votes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin:24px 0}
+.vote{cursor:pointer;text-align:center}
+.vote .av{width:70px;height:70px;font-size:28px;margin:0 auto 10px;border-width:3px}
+.rank{display:flex;align-items:center;gap:14px;padding:12px 16px;margin-bottom:12px}
+.rank .n{font:900 28px "Arial Black",sans-serif;width:38px}
+.rank.win{background:var(--mustard)}
+.ltable{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding-right:4px}
+.lrow{display:grid;grid-template-columns:100px 66px 66px 1fr auto;gap:6px;align-items:center;border:2px solid var(--ink);border-radius:10px;padding:6px;background:#fff}
+.lrow.sel{background:#fff6dc}
+.lrow input,.lrow select{border:1.5px solid var(--ink);border-radius:6px;padding:4px 6px;width:100%;min-width:0;background:#fff}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw}
+.muted{color:var(--muted)}
+.settings label{display:flex;align-items:center;gap:8px;margin:8px 0}
+.crown{width:90px;display:block;margin:0 auto 8px}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand" id="home">ZJ<span>GAME</span></div><div class="muted">the dubbing party game</div><nav id="steps"></nav></header>
+<main id="app"></main>
+<script>
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,k)=>a+(b-a)*clamp(k,0,1);
+const fmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
+const PCOLORS=['#e8432e','#1f8a84','#d79a12','#6b4fd8','#d8508e','#3a7bd5','#5f8a1f','#c4661b'];
+const ROLE_COLORS=['#e8432e','#1f8a84','#d79a12','#6b4fd8','#d8508e','#3a7bd5'];
+let toastT;
+function toast(msg){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.appendChild(el)}el.textContent=msg;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,3800)}
+
+/* ---------------- saved stuff ---------------- */
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('ls-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ls-'+k,JSON.stringify(v))}catch{}}};
+const DB={db:null,
+  open(){return new Promise(res=>{try{const r=indexedDB.open('lipservice',1);r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id'});r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>res()}catch{res()}})},
+  all(){return new Promise(res=>{if(!this.db)return res([]);const q=this.db.transaction('clips').objectStore('clips').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})},
+  put(c){return new Promise((res,rej)=>{if(!this.db)return res();const t=this.db.transaction('clips','readwrite');t.objectStore('clips').put(c);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
+  del(id){return new Promise(res=>{if(!this.db)return res();const t=this.db.transaction('clips','readwrite');t.objectStore('clips').delete(id);t.oncomplete=res;t.onerror=res})}};
+
+/* ---------------- state ---------------- */
+const S={screen:'hub',players:store.get('players',[]),wins:store.get('wins',{}),settings:Object.assign({origWhileRec:true,nudge:0},store.get('settings',{})),
+  custom:[],clip:null,cast:{},takes:{},recQueue:[],recP:0,recL:0,handoff:true,votes:{},voter:0,selPlayer:null};
+function savePlayers(){store.set('players',S.players)}
+
+/* ---------------- stage, audio, transport ---------------- */
+const STAGE=document.createElement('canvas');STAGE.width=1280;STAGE.height=720;STAGE.className='stage';
+const CTX=STAGE.getContext('2d');
+const VIDEO=document.createElement('video');VIDEO.playsInline=true;VIDEO.preload='auto';VIDEO.crossOrigin='anonymous';
+let AC=null,master,clipGain,exportDest,MIC=null,MICAN=null;
+function audio(){
+  if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination);
+    exportDest=AC.createMediaStreamDestination();master.connect(exportDest);clipGain=AC.createGain();clipGain.connect(master);
+    AC.createMediaElementSource(VIDEO).connect(clipGain)}
+  if(AC.state==='suspended')AC.resume();return AC}
+async function getMic(){
+  if(MIC&&MIC.getAudioTracks().some(t=>t.readyState==='live'))return MIC;
+  audio();
+  MIC=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  MICAN=AC.createAnalyser();MICAN.fftSize=1024;AC.createMediaStreamSource(MIC).connect(MICAN);
+  return MIC}
+const micBuf=new Float32Array(1024);
+function micLevel(){if(!MICAN)return 0;MICAN.getFloatTimeDomainData(micBuf);let s=0;for(const v of micBuf)s+=v*v;return clamp(Math.sqrt(s/micBuf.length)*5,0,1)}
+
+const T={clip:null,playing:false,t0:0,pos:0,stopAt:Infinity,onEnd:null,sources:[]};
+function clock(){return T.playing?AC.currentTime-T.t0:T.pos}
+function seekVideo(t){return new Promise(r=>{if(Math.abs(VIDEO.currentTime-t)<0.02&&VIDEO.readyState>=2)return r();let done=false;const f=()=>{if(done)return;done=true;VIDEO.removeEventListener('seeked',f);r()};VIDEO.addEventListener('seeked',f);VIDEO.currentTime=t;setTimeout(f,1500)})}
+async function setClip(clip){
+  stopPlay();T.clip=clip;T.pos=0;
+  if(clip.kind==='video'){
+    if(!clip._url)clip._url=URL.createObjectURL(clip.blob);
+    if(VIDEO.src!==clip._url){VIDEO.src=clip._url;await new Promise(r=>{VIDEO.onloadeddata=r;VIDEO.onerror=r;setTimeout(r,4000)})}
+  }else{VIDEO.pause()}
+}
+function stopSources(){for(const s of T.sources){try{s.stop()}catch{}}T.sources=[]}
+function stopPlay(){
+  if(T.playing){T.pos=clock();T.playing=false}
+  VIDEO.pause();stopSources();
+  if(AC){clipGain.gain.cancelScheduledValues(AC.currentTime);clipGain.gain.setValueAtTime(1,AC.currentTime)}
+}
+function mergeRanges(r){r=r.filter(x=>x[1]>x[0]).sort((a,b)=>a[0]-b[0]);const o=[];for(const x of r){const l=o[o.length-1];if(l&&x[0]<=l[1]+0.45)l[1]=Math.max(l[1],x[1]);else o.push([x[0],x[1]])}return o}
+async function play(from,{takes=[],duck=[],duckLevel=0.1,stopAt=Infinity,onEnd=null}={}){
+  audio();stopPlay();const clip=T.clip;from=clamp(from,0,clip.duration-0.05);
+  if(clip.kind==='video'){VIDEO.muted=false;await seekVideo(from);try{await VIDEO.play()}catch(e){}}
+  T.t0=AC.currentTime-from;T.pos=from;T.playing=true;T.stopAt=Math.min(stopAt,clip.duration);T.onEnd=onEnd;
+  const g=clipGain.gain,base=AC.currentTime;g.cancelScheduledValues(base);
+  const ranges=mergeRanges(duck);g.setValueAtTime(ranges.some(([a,b])=>from>=a&&from<b)?duckLevel:1,base);
+  for(const[a,b]of ranges){if(b<=from)continue;const ta=T.t0+a,tb=T.t0+b;
+    if(a>from){g.setValueAtTime(1,Math.max(base,ta-0.1));g.linearRampToValueAtTime(duckLevel,Math.max(base,ta))}
+    g.setValueAtTime(duckLevel,Math.max(base,tb));g.linearRampToValueAtTime(1,tb+0.15)}
+  for(const tk of takes){
+    const a=tk.playFrom,b=tk.playTo;if(b<=from)continue;
+    const st=Math.max(a,from),off=st-tk.recFrom+tk.lat;if(off>=tk.buf.duration)continue;
+    const s=AC.createBufferSource();s.buffer=tk.buf;s.connect(master);
+    s.start(Math.max(AC.currentTime,T.t0+st),Math.max(0,off),b-st);T.sources.push(s)}
+}
+
+/* ---------------- drawing helpers ---------------- */
+const INK='#1d1a16';
+function ell(c,x,y,rx,ry){c.beginPath();c.ellipse(x,y,Math.max(0.1,rx),Math.max(0.1,ry),0,0,Math.PI*2)}
+function rrect(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
+function fs(c,fill,lw=5){c.fillStyle=fill;c.fill();if(lw){c.lineWidth=lw;c.strokeStyle=INK;c.stroke()}}
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=v=>clamp(Math.round(k<0?v*(1+k):v+(255-v)*k),0,255);return'#'+((1<<24)|(f(r)<<16)|(f(g)<<8)|f(b)).toString(16).slice(1)}
+function talkAmt(clip,role,t){let a=0;for(const l of clip.lines){if(l.role!==role)continue;if(t>=l.start&&t<=l.end)a=Math.max(a,Math.min(1,(t-l.start)/0.08,(l.end-t)/0.12))}return a}
+
+function puppet(c,o){
+  const t=o.t,W=o.w||80,H=o.h||90,dir=o.dir||1,talk=o.talk||0,seed=o.seed||0,has=k=>o.kind&&o.kind.includes(k);
+  const bob=Math.sin(t*2.4+seed)*3+talk*Math.abs(Math.sin(t*11+seed))*7+(o.hop||0);
+  c.save();c.translate(o.x,o.y);c.scale(o.s||1,o.s||1);if(o.rot)c.rotate(o.rot);
+  if(!o.noShadow){c.fillStyle='rgba(0,0,0,.28)';ell(c,0,4,W*0.95,13);c.fill()}
+  c.translate(0,-bob);c.lineJoin='round';c.lineCap='round';
+  const dark=shade(o.color,-0.35);
+  if(has('tail')){c.save();c.translate(-dir*W*0.8,-H*0.5);c.rotate(-dir*(0.9+Math.sin(t*3)*0.15));for(let i=0;i<4;i++){ell(c,0,-i*26,22,18);fs(c,i%2?'#2b2830':'#b7b2bd',4)}c.restore()}
+  if(has('cape')){c.beginPath();c.moveTo(-W*0.7,-H*1.5);c.lineTo(-W*1.25,-6);c.lineTo(W*1.25,-6);c.lineTo(W*0.7,-H*1.5);c.closePath();fs(c,'#a8222f')}
+  if(has('earsRound')){for(const sx of[-1,1]){ell(c,sx*W*0.62,-H*1.85,W*0.3,W*0.3);fs(c,o.color);ell(c,sx*W*0.62,-H*1.85,W*0.15,W*0.15);fs(c,'#2b2830',0)}}
+  if(has('earsPointy')){for(const sx of[-1,1]){c.beginPath();c.moveTo(sx*W*0.25,-H*1.85);c.lineTo(sx*W*0.75,-H*2.35);c.lineTo(sx*W*0.85,-H*1.55);c.closePath();fs(c,o.color)}}
+  if(has('plume')){c.save();c.translate(0,-H*2+4);c.rotate(Math.sin(t*2)*0.08);for(let i=0;i<3;i++){c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-30+i*10,-60-i*8,-60+i*6,-40-i*14);c.quadraticCurveTo(-20+i*6,-30,0,0);fs(c,'#d23b2a',4)}c.restore()}
+  // feet
+  for(const sx of[-1,1]){ell(c,sx*W*0.42,-2,W*0.3,11);fs(c,o.feet||dark,4)}
+  // body
+  ell(c,0,-H,W,H);fs(c,o.color);
+  if(o.belly){ell(c,0,-H*0.62,W*0.62,H*0.5);fs(c,o.belly,0)}
+  if(has('beard')){c.beginPath();c.moveTo(-W*0.55,-H*0.95);c.quadraticCurveTo(0,-H*0.05,W*0.55,-H*0.95);c.quadraticCurveTo(0,-H*0.6,-W*0.55,-H*0.95);fs(c,'#f3efe6',4)}
+  const lx=clamp(o.look??dir,-1,1);
+  let eyeY=-H*1.32,eyeX=W*0.34,er=W*0.21;
+  if(has('frogEyes')){eyeY=-H*2+4;eyeX=W*0.45;er=W*0.26;for(const sx of[-1,1]){ell(c,sx*eyeX,eyeY,er*1.25,er*1.25);fs(c,o.color)}}
+  if(has('mask')){rrect(c,-W*0.82,eyeY-er*1.3,W*1.64,er*2.6,er*1.3);fs(c,'#2b2830',0)}
+  if(has('visor')){rrect(c,-W*0.8,eyeY-er*1.2,W*1.6,er*2.4,8);fs(c,'#26262c',4)}
+  const blink=((t+seed*1.7)%4.1)<0.13;
+  for(const sx of[-1,1]){const ex=sx*eyeX;
+    if(blink){c.beginPath();c.moveTo(ex-er,eyeY);c.lineTo(ex+er,eyeY);c.lineWidth=4;c.strokeStyle=has('visor')?'#fff':INK;c.stroke();continue}
+    ell(c,ex,eyeY,er,er*1.1);fs(c,'#fff',has('visor')?0:4);
+    ell(c,ex+lx*er*0.42,eyeY+er*0.1,er*0.45,er*0.52);fs(c,INK,0);
+    ell(c,ex+lx*er*0.42-er*0.15,eyeY-er*0.15,er*0.13,er*0.13);fs(c,'#fff',0)}
+  if(o.angry){for(const sx of[-1,1]){c.beginPath();c.moveTo(sx*eyeX-er,eyeY-er*1.5*(sx>0?1:0.6));c.lineTo(sx*eyeX+er,eyeY-er*1.5*(sx>0?0.6:1));c.lineWidth=6;c.strokeStyle=INK;c.stroke()}}
+  const open=talk*clamp(0.25+0.75*Math.abs(0.6*Math.sin(t*14+seed)+0.4*Math.sin(t*23.7+seed)),0,1);
+  const my=-H*0.86,mx=dir*W*0.06;
+  if(has('beak')){
+    const bx=dir*W*0.18;c.save();c.translate(bx,my-6);c.scale(dir,1);
+    c.save();c.rotate(open*0.45);c.beginPath();c.moveTo(0,2);c.lineTo(44,8);c.lineTo(0,16);c.closePath();fs(c,'#e3a33a',4);c.restore();
+    c.beginPath();c.moveTo(0,-12);c.lineTo(52,2);c.lineTo(0,6);c.closePath();fs(c,'#f0b545',4);c.restore();
+  }else if(open>0.06){ell(c,mx,my,W*0.27,W*0.05+open*W*0.25);fs(c,'#3a1012',4);ell(c,mx,my+open*W*0.14,W*0.13,W*0.06*open+1);fs(c,'#e06a74',0)}
+  else{c.beginPath();c.arc(mx,my-W*0.12,W*0.2,0.25*Math.PI,0.75*Math.PI);c.lineWidth=5;c.strokeStyle=INK;c.stroke()}
+  if(has('whiskers')){c.lineWidth=3;c.strokeStyle=INK;for(const sx of[-1,1])for(const dy of[-6,6]){c.beginPath();c.moveTo(sx*W*0.4,my-8+dy*0.4);c.lineTo(sx*W*1.05,my-14+dy*1.6);c.stroke()}}
+  if(has('crown')||has('miniCrown')){const k=has('miniCrown')?0.55:1;c.save();c.translate(has('miniCrown')?W*0.25:0,-H*2+(has('frogEyes')?-10:6));c.rotate(has('miniCrown')?0.3:0);c.scale(k,k);
+    c.beginPath();c.moveTo(-44,0);c.lineTo(-48,-46);c.lineTo(-22,-22);c.lineTo(0,-56);c.lineTo(22,-22);c.lineTo(48,-46);c.lineTo(44,0);c.closePath();fs(c,'#f2c230',5);
+    for(const px of[-24,0,24]){ell(c,px,-8,6,6);fs(c,'#d23b2a',0)}c.restore()}
+  if(has('headset')){c.beginPath();c.arc(0,-H*1.3,W*1.02,Math.PI*1.1,Math.PI*1.9);c.lineWidth=8;c.strokeStyle=INK;c.stroke();ell(c,-W*0.98,-H*1.15,12,20);fs(c,'#333',4);c.beginPath();c.moveTo(-W*0.98,-H*1.0);c.quadraticCurveTo(-W*0.8,-H*0.7,-W*0.35,-H*0.78);c.lineWidth=5;c.stroke()}
+  if(has('helmet')){ell(c,0,-H*1.18,W*1.22,H*1.05);c.fillStyle='rgba(190,225,255,.18)';c.fill();c.lineWidth=6;c.strokeStyle='#f4f4f4';c.stroke();c.lineWidth=3;c.strokeStyle=INK;c.stroke();
+    c.beginPath();c.arc(-W*0.4,-H*1.7,W*0.3,Math.PI*1.1,Math.PI*1.5);c.lineWidth=6;c.strokeStyle='rgba(255,255,255,.7)';c.stroke()}
+  c.restore();
+}
+function stars(c,cx,cy,rot,n,R){c.save();c.translate(cx,cy);c.rotate(rot);for(let i=0;i<n;i++){const a=i*2.399,r=Math.sqrt((i+0.5)/n)*R;const tw=0.5+0.5*Math.sin(i*7.1);c.fillStyle=`rgba(255,255,255,${0.4+tw*0.6})`;c.fillRect(Math.cos(a)*r,Math.sin(a)*r,2+tw*2,2+tw*2)}c.restore()}
+function slice(c,x,y,rot=0){c.save();c.translate(x,y);c.rotate(rot);c.beginPath();c.moveTo(-34,-14);c.lineTo(34,-14);c.lineTo(0,46);c.closePath();fs(c,'#f6c453',4);rrect(c,-38,-24,76,14,7);fs(c,'#c8823e',4);for(const[px,py]of[[-12,-2],[10,0],[0,18]]){ell(c,px,py,6,6);fs(c,'#c8352b',0)}c.restore()}
+
+/* ---------------- starter scenes (original) ---------------- */
+const SCENES={
+alley:{title:'The Last Slice',blurb:'A pigeon. A raccoon. One slice.',duration:27,
+ roles:[{id:'pidge',name:'Pidge',color:'#6d7ea3'},{id:'bandit',name:'Bandit',color:'#5c5866'}],
+ lines:[[0.8,3.2,'pidge',"Don't. Even. Think about it."],[3.6,6.0,'bandit',"Think about what? I'm just admiring the crust."],[6.5,9.0,'pidge','I have been guarding that slice since noon.'],[9.4,12.0,'bandit',"And I've been planning this since breakfast."],[12.5,15.2,'pidge',"You don't even eat breakfast. You eat garbage."],[15.6,18.4,'bandit','Garbage IS breakfast, if you believe in yourself.'],[18.8,20.6,'pidge',"...that's actually beautiful."],[21.0,23.2,'bandit','Thanks. Anyway, bye!'],[23.8,26.0,'pidge','HEY! COME BACK HERE!']],
+ draw(c,t,clip){
+  let g=c.createLinearGradient(0,0,0,720);g.addColorStop(0,'#141c36');g.addColorStop(1,'#3a2f55');c.fillStyle=g;c.fillRect(0,0,1280,720);
+  ell(c,1090,95,50,50);fs(c,'#f6e7b4',0);ell(c,1110,85,44,44);fs(c,'#141c36',0);stars(c,640,80,0,40,620);
+  c.fillStyle='#7a3b33';c.fillRect(0,170,1280,420);c.strokeStyle='rgba(0,0,0,.28)';c.lineWidth=3;
+  for(let y=170,i=0;y<590;y+=35,i++){c.beginPath();c.moveTo(0,y);c.lineTo(1280,y);c.stroke();for(let x=i%2?0:40;x<1280;x+=80){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+35);c.stroke()}}
+  rrect(c,600,140,80,26,6);fs(c,'#333',4);ell(c,640,170,22,10);fs(c,'#ffe7a3',3);
+  const lg=c.createRadialGradient(640,180,10,640,420,460);lg.addColorStop(0,'rgba(255,214,120,.5)');lg.addColorStop(1,'rgba(255,214,120,0)');c.fillStyle=lg;c.fillRect(0,0,1280,720);
+  c.fillStyle='#2a2833';c.fillRect(0,590,1280,130);c.fillStyle='rgba(255,255,255,.05)';for(let x=0;x<1280;x+=160)c.fillRect(x,640,90,6);
+  rrect(c,60,410,250,190,10);fs(c,'#2f6b4f');rrect(c,46,392,278,32,8);fs(c,'#245a41');c.fillStyle='rgba(0,0,0,.2)';c.fillRect(80,450,210,8);
+  c.beginPath();c.moveTo(560,600);c.lineTo(720,600);c.lineTo(740,560);c.lineTo(580,560);c.closePath();fs(c,'#c8945a',4);rrect(c,560,600,160,30,4);fs(c,'#d9a66b',4);
+  const grabbed=t>=21.8;if(!grabbed)slice(c,650,585,-0.2);
+  let bx=860;if(t>18.8)bx=lerp(860,770,(t-18.8)/3);if(t>22.3)bx=770+(t-22.3)*700;
+  let px=420,hop=0;if(t>23.8){px=420+(t-23.8)*260;hop=Math.abs(Math.sin(t*10))*28}
+  puppet(c,{x:px,y:640,t,w:72,h:80,color:'#8f9bb3',belly:'#b9c3d6',kind:['beak'],dir:1,look:1,talk:talkAmt(clip,'pidge',t),seed:1,hop,angry:t>23.6||t<3.2});
+  puppet(c,{x:bx,y:650,t,w:84,h:92,color:'#8b8794',belly:'#c9c4cf',kind:['tail','earsRound','mask'],dir:-1,look:t>22.3?1:-1,talk:talkAmt(clip,'bandit',t),seed:3});
+  if(grabbed&&bx<1400)slice(c,bx-40,560,0.4);
+ }},
+space:{title:'Houston, We Have a Cat',blurb:'A captain, mission control, and a stowaway.',duration:30,
+ roles:[{id:'control',name:'Control',color:'#3d8a3a'},{id:'captain',name:'Captain',color:'#d06a1d'},{id:'mittens',name:'Mittens',color:'#c48a2a'}],
+ lines:[[0.8,3.4,'control',"Captain, we're seeing an extra heartbeat on board."],[3.8,6.2,'captain',"Negative, Control. It's just me up here."],[6.4,7.6,'mittens','Mrrow.'],[8.0,10.4,'control','Captain. Was that... a meow?'],[10.8,13.4,'captain','That was the... air filter. It purrs sometimes.'],[13.8,16.4,'mittens','I pressed every button. Every. Single. One.'],[16.8,19.2,'control','WHY IS THE SHIP SPINNING?'],[19.6,22.4,'captain',"Control, I'd like to report a stowaway."],[22.8,25.6,'mittens',"Correction. I'm the captain now."],[26.0,28.4,'control','...Honestly? Approved.']],
+ draw(c,t,clip){
+  const spin=t>16.8&&t<20.4?Math.sin((t-16.8)/3.6*Math.PI)*0.22*Math.sin(t*6):0;
+  c.fillStyle='#1b2130';c.fillRect(0,0,1280,720);c.save();c.translate(640,360);c.rotate(spin);c.translate(-640,-360);
+  c.fillStyle='#39414f';c.fillRect(-100,-100,1480,920);c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=4;for(let x=-100;x<1400;x+=160){c.strokeRect(x,-100,160,560)}
+  ell(c,560,250,220,190);fs(c,'#050816',10);c.save();ell(c,560,250,214,184);c.clip();stars(c,560,250,t*0.05+(t>16.8?(t-16.8)*1.2:0),140,330);ell(c,690,330,70,70);fs(c,'#3a7bd5',0);ell(c,670,310,30,22);fs(c,'#5f9a3a',0);c.restore();
+  ell(c,560,250,226,196);c.lineWidth=8;c.strokeStyle='#c9ced8';c.stroke();
+  rrect(c,0,560,1400,200,0);fs(c,'#262c38',5);
+  const fast=t>13.8?6:1.2;for(let i=0;i<14;i++){const on=Math.sin(t*fast*(1+i*0.37)+i)>0;ell(c,80+i*80,610,12,12);fs(c,on?['#e8432e','#f2b134','#3ad16c'][i%3]:'#444',3)}
+  rrect(c,880,70,330,230,14);fs(c,'#111',6);c.save();rrect(c,892,82,306,206,8);c.clip();c.fillStyle='#173b2c';c.fillRect(892,82,306,206);
+  puppet(c,{x:1045,y:330,t,w:78,h:88,color:'#5fb35a',belly:'#8fd18a',kind:['headset'],dir:-1,look:-1,talk:talkAmt(clip,'control',t),seed:5,noShadow:true,s:0.95,angry:t>16.8&&t<19.4});
+  c.fillStyle='rgba(0,0,0,.18)';for(let y=82;y<288;y+=6)c.fillRect(892,y+((t*30)%6),306,2);c.restore();
+  c.fillStyle='#f2b134';c.font='900 18px Arial Black';c.fillText('LIVE  MISSION CONTROL',900,326);
+  puppet(c,{x:300,y:620,t,w:82,h:92,color:'#f0efe9',belly:'#d06a1d',feet:'#8a8f99',kind:['helmet'],dir:1,look:t>6.2&&t<8?1:1,talk:talkAmt(clip,'captain',t),seed:2});
+  const fx=640+Math.sin(t*0.7)*120,fy=420+Math.cos(t*0.9)*40;
+  puppet(c,{x:fx,y:fy,t,w:46,h:44,color:'#e9a23b',belly:'#f8d9a0',kind:['earsPointy','whiskers'],dir:-1,look:-1,talk:talkAmt(clip,'mittens',t),seed:7,noShadow:true,rot:Math.sin(t*0.5)*0.5+(t>22.8&&t<25.6?0:0)});
+  c.restore();
+ }},
+throne:{title:'Royal Pain',blurb:'A king, a knight, and a frog named Gerald.',duration:28,
+ roles:[{id:'king',name:'King',color:'#6b3fa0'},{id:'knight',name:'Sir Clank',color:'#6f7682'},{id:'frog',name:'Gerald',color:'#4f9a3a'}],
+ lines:[[0.8,3.4,'king','Sir Clank! Did you slay the dragon?'],[3.8,6.6,'knight','Your Majesty, I... found the dragon. We talked.'],[7.0,8.8,'king','You TALKED?'],[9.2,12.2,'knight',"He's going through a lot right now."],[12.6,15.0,'frog',"Ribbit. Also, I'm a prince. Kiss me."],[15.4,17.4,'king','Not now, Gerald.'],[17.8,20.8,'knight','Sire, the dragon would like to join the court.'],[21.2,23.8,'king',"Fine. But he's sitting next to Gerald."],[24.2,26.6,'frog','I hate it here.']],
+ draw(c,t,clip){
+  let g=c.createLinearGradient(0,0,0,720);g.addColorStop(0,'#b9a98f');g.addColorStop(1,'#8f7f68');c.fillStyle=g;c.fillRect(0,0,1280,720);
+  c.strokeStyle='rgba(0,0,0,.15)';c.lineWidth=3;for(let y=0,i=0;y<520;y+=52,i++){c.beginPath();c.moveTo(0,y);c.lineTo(1280,y);c.stroke();for(let x=i%2?0:60;x<1280;x+=120){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+52);c.stroke()}}
+  for(const wx of[120,1040]){c.beginPath();c.moveTo(wx,330);c.lineTo(wx,170);c.arc(wx+60,170,60,Math.PI,0);c.lineTo(wx+120,330);c.closePath();fs(c,'#7fb6d9',6)}
+  const dr=clamp((t-18)/2,0,1)*(1-clamp((t-26.5)/1,0,1));
+  if(dr>0){c.save();ell(c,1100,250,58,80);c.save();c.beginPath();c.moveTo(1040,330);c.lineTo(1040,170);c.arc(1100,170,60,Math.PI,0);c.lineTo(1160,330);c.closePath();c.clip();
+    const dy=330-dr*120;ell(c,1100,dy+40,52,56);fs(c,'#c0392b');ell(c,1080,dy+20,10,12);fs(c,'#fff',3);ell(c,1080,dy+22,4,6);fs(c,INK,0);ell(c,1120,dy+20,10,12);fs(c,'#fff',3);ell(c,1120,dy+22,4,6);fs(c,INK,0);
+    c.beginPath();c.arc(1100,dy+50,16,0.2,Math.PI-0.2);c.lineWidth=4;c.strokeStyle=INK;c.stroke();c.restore();c.restore()}
+  for(const bx of[330,890]){c.beginPath();c.moveTo(bx,40);c.lineTo(bx+60,40);c.lineTo(bx+60,240);c.lineTo(bx+30,210);c.lineTo(bx,240);c.closePath();fs(c,'#6b3fa0',5);ell(c,bx+30,110,14,14);fs(c,'#f2c230',3)}
+  c.fillStyle='#7a6550';c.fillRect(0,520,1280,200);
+  c.beginPath();c.moveTo(560,520);c.lineTo(720,520);c.lineTo(860,720);c.lineTo(420,720);c.closePath();fs(c,'#a8222f',0);
+  rrect(c,540,250,200,300,20);fs(c,'#d6a62a',6);rrect(c,565,280,150,230,14);fs(c,'#8a2234',5);
+  puppet(c,{x:640,y:560,t,w:86,h:96,color:'#6b3fa0',belly:'#f3efe6',kind:['crown','cape','beard'],dir:t>15.2&&t<17.6||t>21&&t<24?1:-1,look:t>15.2&&t<17.6||t>21&&t<24?1:-1,talk:talkAmt(clip,'king',t),seed:4,angry:t>7&&t<9});
+  puppet(c,{x:320,y:670,t,w:80,h:94,color:'#9aa1ad',belly:'#b8bec8',kind:['plume','visor'],dir:1,look:1,talk:talkAmt(clip,'knight',t),seed:6});
+  rrect(c,880,630,170,34,14);fs(c,'#a8222f',5);
+  puppet(c,{x:965,y:634,t,w:58,h:46,color:'#5fb35a',belly:'#a6dc8f',kind:['frogEyes','miniCrown'],dir:-1,look:-1,talk:talkAmt(clip,'frog',t),seed:8,noShadow:true,angry:t>24});
+ }}
+};
+const STARTERS=Object.entries(SCENES).map(([id,s])=>({id:'s-'+id,kind:'scene',sceneId:id,title:s.title,blurb:s.blurb,duration:s.duration,roles:s.roles,lines:s.lines.map(([start,end,role,text])=>({start,end,role,text})),starter:true}));
+
+function drawStage(t){
+  const c=CTX,clip=T.clip;c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';c.fillRect(0,0,1280,720);if(!clip)return;
+  if(clip.kind==='scene'){SCENES[clip.sceneId].draw(c,t,clip)}
+  else if(VIDEO.videoWidth){const k=Math.min(1280/VIDEO.videoWidth,720/VIDEO.videoHeight),w=VIDEO.videoWidth*k,h=VIDEO.videoHeight*k;c.drawImage(VIDEO,(1280-w)/2,(720-h)/2,w,h)}
+  const mode=UI.subs||'subs';
+  const act=clip.lines.filter(l=>t>=l.start-0.05&&t<=l.end+0.15);
+  act.forEach((l,i)=>{const role=clip.roles.find(r=>r.id===l.role)||{name:'?',color:'#888'};
+    if(mode==='subs'){
+      c.font='800 34px "Segoe UI",sans-serif';const txt=l.text||'';const name=role.name.toUpperCase();
+      c.font='900 20px "Arial Black",sans-serif';const nw=c.measureText(name).width;c.font='800 32px "Segoe UI",sans-serif';const tw=c.measureText(txt).width;
+      const w=Math.min(1220,Math.max(nw,tw)+40),x=640-w/2,y=600-i*96;
+      c.fillStyle='rgba(20,18,15,.82)';rrect(c,x,y,w,86,14);c.fill();
+      c.fillStyle=role.color;c.font='900 20px "Arial Black",sans-serif';c.textAlign='center';c.fillText(name,640,y+28);
+      c.fillStyle='#fff';c.font='800 32px "Segoe UI",sans-serif';c.fillText(txt,640,y+68,1190);c.textAlign='left';
+    }else if(mode==='names'){
+      const pi=S.cast[l.role];if(pi==null)return;const p=S.players[pi];if(!p)return;
+      const label=p.name+'  as  '+role.name;c.font='900 22px "Arial Black",sans-serif';const w=c.measureText(label).width+64,y=640-i*58;
+      c.fillStyle='rgba(20,18,15,.8)';rrect(c,24,y,w,46,23);c.fill();ell(c,48,y+23,15,15);fs(c,p.color,3);
+      c.fillStyle='#fff';c.fillText(label,72,y+31);
+    }});
+  if(UI.overlay)UI.overlay(c,t);
+}
+
+/* ---------------- frame loop ---------------- */
+const UI={tick:null,overlay:null,subs:'subs'};
+function frame(){
+  requestAnimationFrame(frame);
+  if(!T.clip)return;
+  let t=clock();
+  if(T.playing){
+    if(t>=T.stopAt){const cb=T.onEnd;stopPlay();T.pos=T.stopAt;t=T.pos;cb&&cb()}
+    else if(T.clip.kind==='video'&&!VIDEO.paused&&Math.abs(VIDEO.currentTime-t)>0.15)VIDEO.currentTime=t;
+  }
+  if(STAGE.isConnected)drawStage(t);
+  UI.tick&&UI.tick(t);
+}
+requestAnimationFrame(frame);
+
+/* ---------------- screens ---------------- */
+const FLOW=['cast','record','watch','vote','results'];
+function go(screen){
+  stopPlay();UI.tick=null;UI.overlay=null;UI.subs='subs';S.screen=screen;
+  const st=$('#steps');const fi=FLOW.indexOf(screen);
+  st.innerHTML=fi<0?'':FLOW.map((f,i)=>`<b class="${i===fi?'on':i<fi?'done':''}">${['Cast','Record','Watch','Vote','Results'][i]}</b>`).join('');
+  SCREENS[screen]();window.scrollTo(0,0);
+}
+function mountStage(){const slot=$('.stage-slot');if(slot)slot.appendChild(STAGE)}
+function stageHTML(){return`<div class="stage-box"><div class="stage-slot" style="width:100%;height:100%"></div><div class="react-layer"></div></div>`}
+function avatar(p,size){return`<span class="av" style="background:${p.color}${size?`;width:${size}px;height:${size}px`:''}">${esc((p.name[0]||'?').toUpperCase())}</span>`}
+function allClips(){return[...STARTERS,...S.custom]}
+function rolePlayer(roleId){const i=S.cast[roleId];return i==null?null:S.players[i]}
+function lineCount(clip,roleId){return clip.lines.filter(l=>l.role===roleId).length}
+
+const SCREENS={};
+SCREENS.hub=function(){
+  $('#app').innerHTML=`
+  <div class="row" style="align-items:flex-end;margin-bottom:26px"><div class="grow"><h1>Pick a scene. Steal a voice.</h1>
+  <p class="sub">Everyone takes a character, records their lines over the clip, then you watch it back together and vote for the best voice.</p></div></div>
+  <div class="grid2"><div>
+   <p class="label">Clips</p><div class="shelf" id="shelf"></div>
+  </div><div>
+   <div class="card"><p class="label">Players</p><div id="plist" class="row" style="gap:8px"></div>
+    <form id="addp" class="row" style="margin-top:12px;flex-wrap:nowrap"><input class="input grow" id="pname" maxlength="16" placeholder="Name"><button class="btn sm teal">Add</button></form>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">One screen, pass it around. 1 to 8 players.</p></div>
+   <div class="card settings" style="margin-top:20px"><p class="label">Sound</p>
+    <label><input type="checkbox" id="orig" ${S.settings.origWhileRec?'checked':''}> Hear the clip's audio while recording</label>
+    <label style="display:block">Sync nudge: <b id="nudgev">${S.settings.nudge}</b> ms<br><input type="range" id="nudge" min="-250" max="250" step="10" value="${S.settings.nudge}" style="width:100%"></label>
+    <div class="row"><button class="btn sm" id="miccheck">Mic check</button><div class="meter grow"><i id="hubmeter"></i></div></div>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">Headphones help: the clip won't leak into your take.</p></div>
+  </div></div>`;
+  const pl=$('#plist');
+  pl.innerHTML=S.players.length?S.players.map((p,i)=>`<span class="chip">${avatar(p)}${esc(p.name)}${S.wins[p.name]?` <span class="muted">${S.wins[p.name]}w</span>`:''}<button class="x" data-del="${i}" title="Remove">x</button></span>`).join(''):'<span class="muted">Add who is playing.</span>';
+  $$('[data-del]',pl).forEach(b=>b.onclick=()=>{S.players.splice(+b.dataset.del,1);savePlayers();go('hub')});
+  $('#addp').onsubmit=e=>{e.preventDefault();const n=$('#pname').value.trim();if(!n)return;if(S.players.length>=8)return toast('8 players max.');
+    if(S.players.some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast('That name is taken.');
+    const used=S.players.map(p=>p.color);S.players.push({name:n,color:PCOLORS.find(c=>!used.includes(c))||PCOLORS[S.players.length%8]});savePlayers();go('hub');setTimeout(()=>$('#pname')&&$('#pname').focus())};
+  $('#orig').onchange=e=>{S.settings.origWhileRec=e.target.checked;store.set('settings',S.settings)};
+  $('#nudge').oninput=e=>{S.settings.nudge=+e.target.value;$('#nudgev').textContent=S.settings.nudge;store.set('settings',S.settings)};
+  $('#miccheck').onclick=async()=>{try{await getMic();UI.tick=()=>{const m=$('#hubmeter');if(m)m.style.width=(micLevel()*100)+'%'}}catch(e){toast('Mic blocked. Allow the microphone in the address bar, then try again.')}};
+  const shelf=$('#shelf');
+  for(const clip of allClips()){
+    const el=document.createElement('div');el.className='card clip';
+    el.innerHTML=`${clip.kind==='scene'?'<canvas width="480" height="270"></canvas>':'<div class="ph">YOUR CLIP</div>'}
+     <div class="meta"><h3>${esc(clip.title)}</h3><div class="tags">${clip.roles.length} roles · ${clip.lines.length} lines · ${fmt(clip.duration)}</div>
+     ${clip.blurb?`<div class="tags">${esc(clip.blurb)}</div>`:''}
+     ${clip.starter?'':`<div class="row" style="margin-top:8px"><button class="btn sm" data-edit>Edit</button><button class="btn sm" data-rm>Delete</button></div>`}</div>`;
+    if(clip.kind==='scene'){const cv=$('canvas',el),c=cv.getContext('2d');c.scale(480/1280,270/720);SCENES[clip.sceneId].draw(c,clip.lines[1].start+0.6,clip)}
+    el.onclick=e=>{if(e.target.closest('[data-edit]'))return openEditor(clip);if(e.target.closest('[data-rm]')){if(confirm('Delete "'+clip.title+'"?'))DB.del(clip.id).then(()=>{S.custom=S.custom.filter(c=>c!==clip);go('hub')});return}
+      startClip(clip)};
+    shelf.appendChild(el)}
+  const add=document.createElement('div');add.className='card clip add';add.innerHTML='+ Add your own clip<input type="file" accept="video/*" hidden>';
+  const fi=$('input',add);add.onclick=e=>{if(e.target!==fi)fi.click()};fi.onchange=()=>{const f=fi.files[0];if(f)openEditor(null,f)};
+  shelf.appendChild(add);
+};
+async function startClip(clip){
+  if(!S.players.length){toast('Add at least one player first.');$('#pname')&&$('#pname').focus();return}
+  S.clip=clip;S.takes={};S.votes={};await setClip(clip);autoCast(false);go('cast');
+}
+function autoCast(shuffle){
+  const clip=S.clip,roles=[...clip.roles].sort((a,b)=>lineCount(clip,b.id)-lineCount(clip,a.id));
+  let order=S.players.map((_,i)=>i);if(shuffle)order.sort(()=>Math.random()-0.5);
+  const load=new Map(order.map(i=>[i,0]));S.cast={};
+  roles.forEach((r,k)=>{let best=null;for(const i of order){if(best==null||load.get(i)<load.get(best))best=i}
+    if(k<order.length)best=order[k];S.cast[r.id]=best;load.set(best,load.get(best)+lineCount(clip,r.id))});
+}
+
+SCREENS.cast=function(){
+  const clip=S.clip;
+  $('#app').innerHTML=`<div class="row" style="margin-bottom:22px"><div class="grow"><h1>${esc(clip.title)}</h1><p class="sub">Click a player, then a role, to cast them. Roles left empty keep the original voice.</p></div>
+   <button class="btn" id="back">Back</button></div>
+  <div class="grid2"><div><div class="roles" id="roles"></div>
+   <div class="row" style="margin-top:22px"><button class="btn" id="auto">Auto-cast</button><button class="btn" id="shuf">Shuffle</button><span class="grow"></span><button class="btn big red" id="go">Start recording</button></div></div>
+   <div><div class="card"><p class="label">Players</p><div id="pls" style="display:flex;flex-direction:column;gap:8px"></div></div>
+   <div style="margin-top:20px">${stageHTML()}</div></div></div>`;
+  mountStage();T.pos=clip.lines[0]?clip.lines[0].start+0.5:0;
+  const draw=()=>{
+    $('#roles').innerHTML=clip.roles.map(r=>{const p=rolePlayer(r.id);return`<div class="card role" style="--c:${r.color}" data-role="${r.id}"><h3>${esc(r.name)}</h3><div class="muted">${lineCount(clip,r.id)} lines</div>
+      <div class="slot">${p?`<span class="chip">${avatar(p)}${esc(p.name)}<button class="x" data-un="${r.id}">x</button></span>`:'<span class="muted">Original voice</span>'}</div></div>`}).join('');
+    $('#pls').innerHTML=S.players.map((p,i)=>{const n=clip.roles.filter(r=>S.cast[r.id]===i);const lines=n.reduce((a,r)=>a+lineCount(clip,r.id),0);
+      return`<div class="chip pl ${S.selPlayer===i?'sel':''}" data-p="${i}">${avatar(p)}${esc(p.name)}<span class="muted" style="margin-left:auto">${n.length?n.map(r=>esc(r.name)).join(', ')+' · '+lines:'no role'}</span></div>`}).join('');
+    $$('[data-p]').forEach(el=>el.onclick=()=>{S.selPlayer=S.selPlayer===+el.dataset.p?null:+el.dataset.p;draw()});
+    $$('[data-role]').forEach(el=>el.onclick=e=>{const id=el.dataset.role;
+      if(e.target.closest('[data-un]')){S.cast[id]=null;return draw()}
+      if(S.selPlayer==null)return toast('Pick a player on the right first.');S.cast[id]=S.selPlayer;draw()});
+  };
+  draw();
+  $('#auto').onclick=()=>{autoCast(false);draw()};$('#shuf').onclick=()=>{autoCast(true);draw()};$('#back').onclick=()=>go('hub');
+  $('#go').onclick=()=>{
+    if(!clip.roles.some(r=>S.cast[r.id]!=null))return toast('Cast at least one role.');
+    S.recQueue=S.players.map((p,i)=>({p:i,lines:clip.lines.map((l,k)=>({...l,k})).filter(l=>S.cast[l.role]===i)})).filter(q=>q.lines.length);
+    S.recP=0;S.recL=0;S.handoff=true;go('record')};
+};
+
+/* ---- recording ---- */
+const PREROLL=2.2;let REC=null;
+function takeList(exclude){
+  const out=[];for(const[k,tk]of Object.entries(S.takes)){if(+k===exclude)continue;const l=S.clip.lines[k];
+    out.push({buf:tk.buf,recFrom:tk.recFrom,lat:tk.lat,playFrom:l.start-0.25,playTo:Math.min(S.clip.duration,l.end+0.7)})}return out}
+function dubRanges(exclude){return Object.keys(S.takes).filter(k=>+k!==exclude).map(k=>{const l=S.clip.lines[k];return[l.start-0.1,l.end+0.3]})}
+function pickMime(){for(const m of['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return''}
+
+SCREENS.record=function(){
+  const clip=S.clip,q=S.recQueue[S.recP];
+  if(!q){return go('done')}
+  const p=S.players[q.p];
+  if(S.handoff){
+    $('#app').innerHTML=`<div class="hand"><div>${avatar(p)}<h1>Pass it to ${esc(p.name)}</h1>
+     <p class="sub">You're playing ${[...new Set(q.lines.map(l=>l.role))].map(id=>esc(clip.roles.find(r=>r.id===id).name)).join(' and ')} · ${q.lines.length} lines</p>
+     <p style="margin-top:26px"><button class="btn big red" id="ready">I'm ready</button></p></div></div>`;
+    $('#ready').onclick=async()=>{try{await getMic()}catch(e){toast('Mic blocked. Allow the microphone in the address bar, then try again.');return}S.handoff=false;go('record')};
+    return}
+  const line=q.lines[S.recL],role=clip.roles.find(r=>r.id===line.role);
+  $('#app').innerHTML=`<div class="row" style="margin-bottom:18px"><div class="grow"><h2>${avatar(p)} ${esc(p.name)} <span class="muted">is recording</span></h2></div>
+   <button class="btn sm" id="ctx">Hear the whole scene so far</button></div>
+   <div class="grid2"><div>${stageHTML()}</div><div>
+   <div class="card linecard" style="--c:${role.color}"><div class="row"><b style="color:${role.color}">${esc(role.name.toUpperCase())}</b><span class="grow"></span><span class="muted">Line ${S.recL+1} of ${q.lines.length} · ${fmt(line.start)}</span></div>
+    <div class="linetext">${esc(line.text||'(no script, ad-lib it)')}</div>
+    <div class="meter"><i id="lvl"></i></div>
+    <div class="row" style="margin-top:14px"><button class="btn big red grow" id="rec">${S.takes[line.k]?'Redo':'Record'}</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="hear" ${S.takes[line.k]?'':'disabled'}>Hear it</button><button class="btn sm" id="prev" ${S.recL?'':'disabled'}>Prev</button><span class="grow"></span><button class="btn sm ${S.takes[line.k]?'gold':''}" id="next">${S.recL<q.lines.length-1?'Next line':'Done'}</button></div>
+    <div class="dots">${q.lines.map((l,i)=>`<span class="${S.takes[l.k]?'ok':''} ${i===S.recL?'cur':''}" data-i="${i}" title="Line ${i+1}"></span>`).join('')}</div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">A 3-2-1 counts you in. Recording stops by itself after the line.</p></div></div></div>`;
+  mountStage();T.pos=Math.max(0,line.start-0.4);
+  UI.overlay=(c,t)=>{
+    if(!REC)return;const l=REC.line;
+    if(t<l.start){const n=Math.ceil(l.start-t);if(n<=3){c.fillStyle='rgba(0,0,0,.35)';c.fillRect(0,0,1280,720);c.fillStyle='#fff';c.strokeStyle=INK;c.lineWidth=10;c.font='900 220px "Arial Black",sans-serif';c.textAlign='center';c.strokeText(n,640,440);c.fillText(n,640,440);c.textAlign='left'}}
+    ell(c,52,48,14,14);fs(c,Math.sin(t*8)>0?'#e8432e':'#7a1d12',3);c.fillStyle='#fff';c.font='900 26px "Arial Black",sans-serif';c.fillText('REC',76,58);
+    if(t>=l.start&&t<=l.end){const k=(t-l.start)/(l.end-l.start);c.fillStyle='rgba(0,0,0,.5)';rrect(c,140,682,1000,16,8);c.fill();c.fillStyle='#e8432e';rrect(c,140,682,1000*k,16,8);c.fill()}
+  };
+  UI.tick=()=>{const m=$('#lvl');if(m)m.style.width=(micLevel()*100)+'%'};
+  const leave=fn=>()=>{if(REC)return;fn()};
+  $('#rec').onclick=()=>REC?finishRec(true):recordLine(line);
+  $('#hear').onclick=leave(()=>play(line.start-1.5,{takes:takeList(),duck:dubRanges(),stopAt:line.end+0.9}));
+  $('#ctx').onclick=leave(()=>{const lt=Math.max(...q.lines.map(l=>l.end));play(0,{takes:takeList(),duck:dubRanges(),stopAt:Math.min(clip.duration,lt+1)})});
+  $('#prev').onclick=leave(()=>{S.recL--;go('record')});
+  $$('.dots span').forEach(d=>d.onclick=leave(()=>{S.recL=+d.dataset.i;go('record')}));
+  $('#next').onclick=leave(()=>{if(S.recL<q.lines.length-1){S.recL++;go('record')}else{
+    const miss=q.lines.filter(l=>!S.takes[l.k]).length;if(miss&&!confirm(miss+' line(s) not recorded. Move on anyway?'))return;
+    S.recP++;S.recL=0;S.handoff=true;go('record')}});
+};
+async function recordLine(line){
+  let mic;try{mic=await getMic()}catch(e){return toast('Mic blocked. Allow the microphone in the address bar, then try again.')}
+  if(!window.MediaRecorder)return toast('This browser cannot record. Try Chrome or Edge.');
+  const clip=S.clip,from=Math.max(0,line.start-PREROLL),to=Math.min(clip.duration,line.end+0.7);
+  if(clip.kind==='video')await seekVideo(from);
+  const mime=pickMime(),rec=new MediaRecorder(mic,mime?{mimeType:mime}:undefined),chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const started=new Promise(r=>rec.onstart=r);rec.start();await started;const recAC=AC.currentTime;
+  const mute=S.settings.origWhileRec?[[line.start-0.1,to]]:[[0,clip.duration]];
+  REC={line,rec,chunks,recAC,cancel:false};
+  $('#rec').textContent='Stop';$$('#hear,#prev,#next,#ctx').forEach(b=>b.disabled=true);
+  await play(from,{takes:takeList(line.k),duck:[...mute,...dubRanges(line.k)],duckLevel:0,stopAt:to,onEnd:()=>finishRec(false)});
+  REC.recFrom=REC.recAC-T.t0;
+}
+async function finishRec(early){
+  if(!REC||REC.stopping)return;const R=REC;R.stopping=true;
+  if(R.recFrom==null)R.recFrom=R.recAC-T.t0;
+  stopPlay();
+  const stopped=new Promise(r=>R.rec.onstop=r);try{R.rec.stop()}catch{}await stopped;
+  try{
+    const blob=new Blob(R.chunks,{type:R.rec.mimeType||'audio/webm'});
+    const buf=await AC.decodeAudioData(await blob.arrayBuffer());
+    const lat=(AC.outputLatency||AC.baseLatency||0.02)+0.03+S.settings.nudge/1000;
+    S.takes[R.line.k]={buf,recFrom:R.recFrom,lat};
+  }catch(e){console.warn(e);toast('That take did not save. Try again.')}
+  REC=null;if(S.screen==='record')go('record');
+}
+
+SCREENS.done=function(){
+  $('#app').innerHTML=`<div class="hand"><div><h1>Everyone's done.</h1><p class="sub">Gather round the screen.</p>
+   <div class="row" style="justify-content:center;margin:22px 0">${S.recQueue.map(q=>`<span class="chip">${avatar(S.players[q.p])}${esc(S.players[q.p].name)}</span>`).join('')}</div>
+   <button class="btn big gold" id="w">Watch it together</button></div></div>`;
+  $('#w').onclick=()=>{go('watch');startWatch()};
+};
+function startWatch(){play(0,{takes:takeList(),duck:dubRanges(),duckLevel:0.08,onEnd:()=>{const b=$('#tovote');if(b){b.classList.add('red');b.focus()}}})}
+
+SCREENS.watch=function(){
+  const clip=S.clip;UI.subs='names';
+  $('#app').innerHTML=`<div class="row" style="margin-bottom:18px"><h2 class="grow">${esc(clip.title)}</h2><button class="btn sm" id="fix">Back to recording</button></div>
+   ${stageHTML()}
+   <div class="row" style="margin-top:16px;flex-wrap:nowrap"><button class="btn" id="pp">Pause</button><button class="btn" id="rs">Restart</button>
+    <div class="bar grow" id="bar"><div class="fill"></div>${clip.lines.map(l=>{const p=rolePlayer(l.role);return p&&S.takes[clip.lines.indexOf(l)]?`<div class="mk" style="left:${l.start/clip.duration*100}%;width:${(l.end-l.start)/clip.duration*100}%;background:${p.color}"></div>`:''}).join('')}</div>
+    <span id="tm" class="muted" style="width:90px;text-align:right">0:00</span></div>
+   <div class="row" style="margin-top:16px">${['HA!','NO WAY','OOF','LEGEND','AGAIN'].map(w=>`<button class="btn sm" data-r="${w}">${w}</button>`).join('')}<span class="grow"></span>
+    <button class="btn big gold" id="tovote">${S.players.length>1?'To the vote':'See results'}</button></div>`;
+  mountStage();
+  UI.tick=t=>{const f=$('#bar .fill');if(f)f.style.width=(t/clip.duration*100)+'%';const tm=$('#tm');if(tm)tm.textContent=fmt(t)+' / '+fmt(clip.duration);const pp=$('#pp');if(pp)pp.textContent=T.playing?'Pause':'Play'};
+  const playFrom=t=>play(t,{takes:takeList(),duck:dubRanges(),duckLevel:0.08});
+  $('#pp').onclick=()=>{if(T.playing)stopPlay();else playFrom(T.pos>=clip.duration-0.1?0:T.pos)};
+  $('#rs').onclick=()=>playFrom(0);
+  $('#bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();const t=(e.clientX-r.left)/r.width*clip.duration;if(T.playing)playFrom(t);else T.pos=t};
+  $$('[data-r]').forEach(b=>b.onclick=()=>{const el=document.createElement('div');el.className='pop';el.textContent=b.dataset.r;el.style.left=(10+Math.random()*70)+'%';$('.react-layer').appendChild(el);setTimeout(()=>el.remove(),1900)});
+  $('#fix').onclick=()=>{S.recP=0;S.recL=0;S.handoff=false;go('record')};
+  $('#tovote').onclick=()=>{S.votes={};S.voter=0;S.handoff=true;go(S.players.length>1?'vote':'results')};
+};
+
+SCREENS.vote=function(){
+  const voters=S.players.map((_,i)=>i);if(S.voter>=voters.length)return go('results');
+  const me=S.players[S.voter];
+  if(S.handoff){$('#app').innerHTML=`<div class="hand"><div>${avatar(me)}<h1>${esc(me.name)}, your secret vote</h1><p class="sub">Nobody else looks.</p><p style="margin-top:26px"><button class="btn big gold" id="ok">Show me</button></p></div></div>`;
+    $('#ok').onclick=()=>{S.handoff=false;go('vote')};return}
+  const castOf=i=>S.clip.roles.filter(r=>S.cast[r.id]===i).map(r=>r.name).join(', ');
+  $('#app').innerHTML=`<h1>Who had the best voice?</h1><p class="sub">${esc(me.name)} is voting. You can't vote for yourself.</p>
+   <div class="votes">${S.players.map((p,i)=>`<div class="card vote" ${i===S.voter?'style="opacity:.4;cursor:default"':`data-v="${i}"`}>${avatar(p)}<h3>${esc(p.name)}</h3><div class="muted">${esc(castOf(i)||'watched')}</div>${i===S.voter?'<div class="muted">that\'s you</div>':''}</div>`).join('')}</div>
+   <p class="muted">${S.voter} of ${S.players.length} voted. Sealed until the end.</p>`;
+  $$('[data-v]').forEach(el=>el.onclick=()=>{S.votes[S.voter]=+el.dataset.v;S.voter++;S.handoff=true;go('vote')});
+};
+
+const CROWN=`<svg class="crown" viewBox="0 0 100 70"><path d="M8 62 L4 14 L28 36 L50 6 L72 36 L96 14 L92 62 Z" fill="#f2c230" stroke="#1d1a16" stroke-width="5" stroke-linejoin="round"/><circle cx="28" cy="50" r="6" fill="#e8432e"/><circle cx="50" cy="48" r="6" fill="#1f8a84"/><circle cx="72" cy="50" r="6" fill="#e8432e"/></svg>`;
+SCREENS.results=function(){
+  const tally=S.players.map((p,i)=>({p,i,v:Object.values(S.votes).filter(x=>x===i).length,lines:S.clip.lines.filter((l,k)=>S.cast[l.role]===i&&S.takes[k]).length}));
+  tally.sort((a,b)=>b.v-a.v||b.lines-a.lines);const top=tally[0].v;const winners=top>0?tally.filter(x=>x.v===top):[];
+  if(!S._counted){S._counted=true;winners.forEach(w=>S.wins[w.p.name]=(S.wins[w.p.name]||0)+1);store.set('wins',S.wins)}
+  $('#app').innerHTML=`<div class="grid2"><div>
+   <div class="center" style="margin-bottom:22px">${CROWN}<h1>${winners.length?winners.map(w=>esc(w.p.name)).join(' & ')+(winners.length>1?' tie!':' wins!'):'Nice dub.'}</h1>
+   <p class="sub">${winners.length?'Best voice of '+esc(S.clip.title):'No votes this time.'}</p></div>
+   ${tally.map((x,n)=>`<div class="card rank ${winners.includes(x)?'win':''}"><span class="n">${n+1}</span>${avatar(x.p,40)}<div class="grow"><h3>${esc(x.p.name)}</h3><div class="muted">${esc(S.clip.roles.filter(r=>S.cast[r.id]===x.i).map(r=>r.name).join(', ')||'watched')} · ${x.lines} lines · ${S.wins[x.p.name]||0} wins total</div></div><h2>${x.v} vote${x.v===1?'':'s'}</h2></div>`).join('')}
+  </div><div>${stageHTML()}
+   <div class="row" style="margin-top:16px"><button class="btn" id="again">Watch again</button><button class="btn" id="save">Save the video</button></div>
+   <div class="row" style="margin-top:12px"><button class="btn teal" id="recast">Same clip, new cast</button><button class="btn big red" id="another">Another clip</button></div>
+   <p class="muted" style="font-size:13px" id="savemsg"></p></div></div>`;
+  mountStage();UI.subs='names';T.pos=0;
+  $('#again').onclick=()=>{go('watch');startWatch()};
+  $('#recast').onclick=()=>{S._counted=false;S.takes={};S.votes={};autoCast(true);go('cast')};
+  $('#another').onclick=()=>{S._counted=false;go('hub')};
+  $('#save').onclick=exportVideo;
+};
+async function exportVideo(){
+  if(!STAGE.captureStream||!window.MediaRecorder)return toast('This browser cannot save video. Try Chrome or Edge.');
+  audio();const b=$('#save');b.disabled=true;
+  const stream=new MediaStream([...STAGE.captureStream(30).getVideoTracks(),...exportDest.stream.getAudioTracks()]);
+  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5e6}:undefined),chunks=[];
+  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  const done=new Promise(r=>rec.onstop=r);rec.start(500);
+  UI.tick=t=>{const m=$('#savemsg');if(m)m.textContent='Recording the video in real time... '+fmt(t)+' / '+fmt(S.clip.duration)};
+  await play(0,{takes:takeList(),duck:dubRanges(),duckLevel:0.08,onEnd:()=>setTimeout(()=>rec.stop(),300)});
+  await done;UI.tick=null;
+  const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='zjgame-'+S.clip.title.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+(blob.type.includes('mp4')?'.mp4':'.webm');a.click();
+  b.disabled=false;const m=$('#savemsg');if(m)m.textContent='Saved to your downloads.';
+}
+
+/* ---------------- clip editor ---------------- */
+let E=null;
+async function openEditor(clip,file){
+  if(clip)E={id:clip.id,title:clip.title,blob:clip.blob,roles:clip.roles.map(r=>({...r})),lines:clip.lines.map(l=>({...l})),sel:0};
+  else E={id:'c-'+Date.now(),title:file.name.replace(/\.[^.]+$/,'').slice(0,40),blob:file,roles:[{id:'r1',name:'Character 1',color:ROLE_COLORS[0]},{id:'r2',name:'Character 2',color:ROLE_COLORS[1]}],lines:[],sel:0};
+  E.clip={id:E.id,kind:'video',blob:E.blob,title:E.title,duration:1,roles:E.roles,lines:E.lines};
+  await setClip(E.clip);
+  let d=VIDEO.duration;if(!isFinite(d)){VIDEO.currentTime=1e7;await new Promise(r=>{VIDEO.onseeked=r;setTimeout(r,1500)});d=VIDEO.duration;VIDEO.currentTime=0}
+  if(!isFinite(d)||!d||!VIDEO.videoWidth&&!VIDEO.duration){toast('That file would not play here. Try an .mp4 or .webm.');return go('hub')}
+  E.clip.duration=d;go('editor');
+}
+SCREENS.editor=function(){
+  const clip=E.clip;clip.roles=E.roles;clip.lines=E.lines;
+  $('#app').innerHTML=`<div class="row" style="margin-bottom:18px"><input class="input grow" id="title" style="font:900 22px Arial Black,sans-serif" value="${esc(E.title)}" maxlength="40">
+    <button class="btn" id="cancel">Cancel</button><button class="btn red" id="save">Save clip</button></div>
+   <div class="grid2"><div>${stageHTML()}
+    <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn" id="pp">Play</button><div class="bar grow" id="bar"><div class="fill"></div></div><span id="tm" class="muted" style="width:96px;text-align:right"></span></div>
+    <div class="card" style="margin-top:20px"><p class="label">How to mark lines</p><p style="margin:0">Play the clip. When a character starts talking, hit <b>New line here</b>. When they stop, hit <b>End</b> on that row. Pick who says it and type what they say (it shows as a subtitle while recording). Players dub these lines; the clip's own voice ducks under them.</p></div>
+   </div><div>
+    <div class="card"><p class="label">Characters</p><div id="roles" style="display:flex;flex-direction:column;gap:8px"></div><button class="btn sm" id="addrole" style="margin-top:10px">+ Character</button></div>
+    <div class="card" style="margin-top:20px"><div class="row" style="margin-bottom:10px"><p class="label grow" style="margin:0">Lines</p><button class="btn sm gold" id="newline">New line here</button></div><div class="ltable" id="lines"></div></div>
+   </div></div>`;
+  mountStage();
+  const drawRoles=()=>{$('#roles').innerHTML=E.roles.map((r,i)=>`<div class="row" style="flex-wrap:nowrap"><span class="av" style="background:${r.color}"></span><input class="input grow" data-rn="${i}" value="${esc(r.name)}" maxlength="18"><button class="x" data-rd="${i}">x</button></div>`).join('');
+    $$('[data-rn]').forEach(el=>el.oninput=()=>{E.roles[+el.dataset.rn].name=el.value});
+    $$('[data-rd]').forEach(el=>el.onclick=()=>{const r=E.roles[+el.dataset.rd];if(E.lines.some(l=>l.role===r.id)&&!confirm('Delete '+r.name+' and their lines?'))return;
+      E.roles.splice(+el.dataset.rd,1);E.lines=E.lines.filter(l=>l.role!==r.id);clip.lines=E.lines;drawRoles();drawLines()});
+    drawLines()};
+  const drawLines=()=>{E.lines.sort((a,b)=>a.start-b.start);clip.lines=E.lines;
+    $('#lines').innerHTML=E.lines.length?E.lines.map((l,i)=>`<div class="lrow ${i===E.sel?'sel':''}" data-row="${i}">
+      <select data-f="role">${E.roles.map(r=>`<option value="${r.id}" ${r.id===l.role?'selected':''}>${esc(r.name)}</option>`).join('')}</select>
+      <input data-f="start" type="number" step="0.1" min="0" value="${l.start.toFixed(1)}" title="Start (s)"><input data-f="end" type="number" step="0.1" min="0" value="${l.end.toFixed(1)}" title="End (s)">
+      <input data-f="text" value="${esc(l.text)}" placeholder="What they say">
+      <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm" data-a="end" title="Set end to the playhead">End</button><button class="btn sm" data-a="go" title="Jump here">Go</button><button class="x" data-a="del">x</button></span></div>`).join(''):'<p class="muted" style="margin:0">No lines yet.</p>';
+    $$('[data-row]').forEach(row=>{const i=+row.dataset.row,l=E.lines[i];
+      row.onfocusin=()=>{E.sel=i;$$('.lrow').forEach(r=>r.classList.toggle('sel',r===row))};
+      $$('[data-f]',row).forEach(inp=>inp.onchange=()=>{const f=inp.dataset.f;l[f]=f==='start'||f==='end'?clamp(+inp.value||0,0,clip.duration):inp.value;if(l.end<=l.start)l.end=Math.min(clip.duration,l.start+0.5);if(f!=='text')drawLines()});
+      $$('[data-a]',row).forEach(b=>b.onclick=()=>{const a=b.dataset.a;
+        if(a==='end'){const t=clock();if(t<=l.start)return toast('Play past the start of the line first.');l.end=t;drawLines()}
+        if(a==='go'){stopPlay();T.pos=Math.max(0,l.start-0.5);seekVideo(T.pos)}
+        if(a==='del'){E.lines.splice(i,1);drawLines()}})});
+  };
+  drawRoles();
+  $('#addrole').onclick=()=>{if(E.roles.length>=6)return toast('6 characters max.');const n=E.roles.length;E.roles.push({id:'r'+Date.now(),name:'Character '+(n+1),color:ROLE_COLORS[n%6]});drawRoles()};
+  $('#newline').onclick=()=>{if(!E.roles.length)return toast('Add a character first.');const t=clock();const last=E.lines[E.sel];
+    const l={start:+t.toFixed(2),end:Math.min(clip.duration,+t.toFixed(2)+2),role:last?last.role:E.roles[0].id,text:''};E.lines.push(l);drawLines();E.sel=E.lines.indexOf(l);drawLines();
+    const inp=$(`[data-row="${E.sel}"] [data-f=text]`);inp&&inp.focus({preventScroll:true})};
+  $('#title').oninput=e=>E.title=e.target.value;
+  $('#pp').onclick=()=>{if(T.playing)stopPlay();else play(T.pos>=clip.duration-0.1?0:T.pos)};
+  $('#bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();const t=(e.clientX-r.left)/r.width*clip.duration;if(T.playing)play(t);else{T.pos=t;seekVideo(t)}};
+  UI.tick=t=>{const f=$('#bar .fill');if(f)f.style.width=(t/clip.duration*100)+'%';$('#tm').textContent=fmt(t)+' / '+fmt(clip.duration);$('#pp').textContent=T.playing?'Pause':'Play'};
+  $('#cancel').onclick=()=>go('hub');
+  $('#save').onclick=async()=>{
+    if(!E.roles.length)return toast('Add at least one character.');
+    const lines=E.lines.filter(l=>l.end>l.start&&E.roles.some(r=>r.id===l.role));if(!lines.length)return toast('Mark at least one line.');
+    const used=E.roles.filter(r=>lines.some(l=>l.role===r.id));
+    const c={id:E.id,kind:'video',title:E.title.trim()||'My clip',blob:E.blob,duration:clip.duration,roles:used.map(r=>({...r,name:r.name.trim()||'Character'})),lines:lines.map(l=>({start:l.start,end:l.end,role:l.role,text:l.text})),created:Date.now()};
+    try{await DB.put(c)}catch(e){toast('Saved for this session only (storage is full).')}
+    S.custom=S.custom.filter(x=>x.id!==c.id);S.custom.push(c);toast('Clip saved.');go('hub')};
+};
+
+/* ---------------- start ---------------- */
+$('#home').onclick=()=>{if(REC)return;if(S.screen==='hub'||confirm('Leave this round and go back to the clips?'))go('hub')};
+DB.open().then(()=>DB.all()).then(c=>{S.custom=c.sort((a,b)=>a.created-b.created);go('hub')});
+</script>
+</body>
+</html>
