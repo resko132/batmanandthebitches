@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>zjgame - the dubbing party game</title>
+<title>KL game - the dubbing party game</title>
 <style>
 :root{--paper:#0c0b12;--paper2:#13111d;--ink:#f1efff;--tomato:#ff6a1a;--teal:#19e3ff;--mustard:#c8ff2e;--muted:#9a96b3;--card:#1a1827;--shadow:#c8ff2e;--dark:#0c0b12}
 *{box-sizing:border-box}
@@ -93,7 +93,7 @@ h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:17px}
 </style>
 </head>
 <body>
-<header class="top"><div class="brand" id="home">ZJ<span>GAME</span></div><div class="muted">the dubbing party game</div><nav id="steps"></nav></header>
+<header class="top"><div class="brand" id="home">KL<span>GAME</span></div><div class="muted">the dubbing party game</div><nav id="steps"></nav></header>
 <main id="app"></main>
 <script>
 "use strict";
@@ -668,7 +668,7 @@ async function exportVideo(){
   await play(0,{takes:takeList(),duck:dubRanges(),duckLevel:0.08,onEnd:()=>setTimeout(()=>rec.stop(),300)});
   await done;UI.tick=null;
   const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download='zjgame-'+S.clip.title.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+(blob.type.includes('mp4')?'.mp4':'.webm');a.click();
+  a.download='klgame-'+S.clip.title.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+(blob.type.includes('mp4')?'.mp4':'.webm');a.click();
   b.disabled=false;const m=$('#savemsg');if(m)m.textContent='Saved to your downloads.';
 }
 
