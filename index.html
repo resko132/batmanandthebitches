@@ -146,7 +146,7 @@ function ytLoad(){
   if(ytReadyP)return ytReadyP;
   ytReadyP=new Promise((res,rej)=>{
     window.onYouTubeIframeAPIReady=()=>{
-      const pv={controls:0,disablekb:1,rel:0,playsinline:1,iv_load_policy:3,fs:0,cc_load_policy:0};
+      const pv={controls:0,disablekb:1,rel:0,playsinline:1,iv_load_policy:3,fs:0,cc_load_policy:1,cc_lang_pref:'en',hl:'en'};
       if(location.protocol.startsWith('http'))pv.origin=location.origin;
       YTP=new YT.Player('ytp',{width:'100%',height:'100%',playerVars:pv,events:{onReady:()=>res(YTP),onError:e=>{YT_ERR=e.data}}})};
     const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytReadyP=null;rej(new Error('YouTube did not load'))};document.head.appendChild(s)});
@@ -159,6 +159,7 @@ async function ytCue(clip){
   YTP.cueVideoById({videoId:clip.yt,startSeconds:clip.start});
   await waitFor(()=>{const s=YTP.getPlayerState();return s===5||s===2||YT_ERR!=null},6000);
   if(YT_ERR!=null)throw new Error('yt'+YT_ERR)}
+function ytCaptions(){try{YTP.loadModule('captions');YTP.setOption('captions','track',{languageCode:'en'});YTP.setOption('captions','fontSize',1);YTP.setOption('captions','reload',true)}catch(e){}}
 function ytSetVol(v){v=Math.round(v);if(YTP&&v!==ytVol){ytVol=v;YTP.setVolume(v)}}
 
 const T={clip:null,playing:false,t0:0,pos:0,stopAt:Infinity,onEnd:null,sources:[],opts:null,stalled:false,stallPos:0,seq:0};
@@ -190,7 +191,7 @@ async function play(from,{takes=[],duck=[],duckLevel=0.1,stopAt=Infinity,onEnd=n
   if(clip.kind==='video'){VIDEO.muted=false;await seekVideo(from);try{await VIDEO.play()}catch(e){}}
   if(clip.kind==='yt'){
     if(!YTP)return false;
-    const want=clip.start+from;ytVol=-1;ytSetVol(100);YTP.seekTo(want,true);YTP.playVideo();
+    const want=clip.start+from;ytVol=-1;ytSetVol(100);YTP.seekTo(want,true);YTP.playVideo();setTimeout(ytCaptions,400);setTimeout(ytCaptions,1800);
     let last=-1;
     const ok=await waitFor(()=>{if(T.seq!==seq)return true;const s=YTP.getPlayerState(),ct=YTP.getCurrentTime();const fresh=last>=0&&ct!==last;last=ct;return s===1&&fresh&&ct>=want-0.1&&ct<want+1.5},10000);
     if(T.seq!==seq)return false;
@@ -464,7 +465,7 @@ SCREENS.hub=function(){
     el.innerHTML=`${clip.kind==='scene'?'<canvas width="480" height="270"></canvas>':clip.kind==='yt'?`<img alt="" loading="lazy" src="${ytThumb(clip.yt)}">`:'<div class="ph">YOUR CLIP</div>'}
      <div class="meta"><h3>${clip.kind==='yt'?`<span class="ytbadge">${clip.anime?'ANIME':'MOVIE'}</span>`:''}${esc(clip.title)}</h3><div class="tags">${clip.roles.length} roles · ${clip.lines.length} lines · ${fmt(clip.duration)}</div>
      ${clip.blurb?`<div class="tags">${esc(clip.blurb)}</div>`:''}
-     ${clip.starter?'':`<div class="row" style="margin-top:8px"><button class="btn sm" data-edit>Edit</button><button class="btn sm" data-rm>Delete</button></div>`}</div>`;
+     ${clip.starter?(clip.kind==='yt'?`<div class="row" style="margin-top:8px"><button class="btn sm" data-edit title="Copy this scene and type your own lines">Make a copy</button></div>`:''):`<div class="row" style="margin-top:8px"><button class="btn sm" data-edit>Edit</button><button class="btn sm" data-rm>Delete</button></div>`}</div>`;
     if(clip.kind==='scene'){const cv=$('canvas',el),c=cv.getContext('2d');c.scale(480/1280,270/720);SCENES[clip.sceneId].draw(c,clip.lines[1].start+0.6,clip)}
     el.onclick=e=>{if(e.target.closest('[data-edit]'))return openEditor(clip);if(e.target.closest('[data-rm]')){if(confirm('Delete "'+clip.title+'"?'))DB.del(clip.id).then(()=>{S.custom=S.custom.filter(c=>c!==clip);go('hub')});return}
       startClip(clip)};
@@ -539,7 +540,7 @@ SCREENS.record=function(){
    <button class="btn sm" id="ctx">Hear the whole scene so far</button></div>
    <div class="grid2"><div>${stageHTML()}</div><div>
    <div class="card linecard" style="--c:${role.color}"><div class="row"><b style="color:${role.color}">${esc(role.name.toUpperCase())}</b><span class="grow"></span><span class="muted">Line ${S.recL+1} of ${q.lines.length} · ${fmt(line.start)}</span></div>
-    <div class="linetext">${line.text?esc(line.text):'<span class="muted" style="font-size:18px">No script here. Hit <b>Hear the original</b>, then say it your way.</span>'}</div>
+    <div class="linetext">${line.text?esc(line.text):(S.clip.kind==='yt'?'<span class="muted" style="font-size:18px">Read the subtitles on the video. Hit <b>Hear the original</b> first if you want to hear how it goes.</span>':'<span class="muted" style="font-size:18px">No script here. Hit <b>Hear the original</b>, then say it your way.</span>')}</div>
     <div class="meter"><i id="lvl"></i></div>
     <div class="row" style="margin-top:14px"><button class="btn big red grow" id="rec">${S.takes[line.k]?'Redo':'Record'}</button></div>
     <div class="row" style="margin-top:10px"><button class="btn sm" id="orig">Hear the original</button><button class="btn sm" id="hear" ${S.takes[line.k]?'':'disabled'}>Hear mine</button><button class="btn sm" id="prev" ${S.recL?'':'disabled'}>Prev</button><span class="grow"></span><button class="btn sm ${S.takes[line.k]?'gold':''}" id="next">${S.recL<q.lines.length-1?'Next line':'Done'}</button></div>
@@ -676,7 +677,7 @@ async function exportVideo(){
 let E=null;
 async function openEditor(clip,file,yt){
   const defRoles=()=>[{id:'r1',name:'Character 1',color:ROLE_COLORS[0]},{id:'r2',name:'Character 2',color:ROLE_COLORS[1]}];
-  if(clip)E={id:clip.starter?'c-'+Date.now():clip.id,kind:clip.kind,title:clip.title,blob:clip.blob,yt:clip.yt,start:clip.start,end:clip.end,roles:clip.roles.map(r=>({...r})),lines:clip.lines.map(l=>({...l})),sel:0};
+  if(clip)E={id:clip.starter?'c-'+Date.now():clip.id,kind:clip.kind,title:clip.starter?(clip.title+' (my lines)').slice(0,40):clip.title,blob:clip.blob,yt:clip.yt,start:clip.start,end:clip.end,roles:clip.roles.map(r=>({...r})),lines:clip.lines.map(l=>({...l})),sel:0};
   else if(yt)E={id:'c-'+Date.now(),kind:'yt',title:'YouTube clip',yt:yt.id,start:yt.t,end:yt.t+45,roles:defRoles(),lines:[],sel:0};
   else E={id:'c-'+Date.now(),kind:'video',title:file.name.replace(/\.[^.]+$/,'').slice(0,40),blob:file,roles:defRoles(),lines:[],sel:0};
   if(E.kind==='yt'){
